@@ -40,8 +40,8 @@ void graphics_init() {
     strokeColor = 0;
     strokeWidth = 0;
     polygonPointCount = 0;
-    cameraX = 20;
-    cameraY = 20;
+    cameraX = 0;
+    cameraY = 0;
 }
 
 // Fast sine approximation using lookup table
