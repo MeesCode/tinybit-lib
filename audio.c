@@ -89,8 +89,8 @@ static bool is_rest_note(struct note *n) {
 }
 
 // Calculate samples for a note based on its duration in ticks
-static uint32_t duration_ticks_to_samples(uint8_t ticks, uint16_t bpm) {
-    uint16_t duration_ms = ticks_to_ms(ticks, bpm);
+static uint32_t duration_ticks_to_samples(uint16_t ticks, uint16_t bpm) {
+    uint32_t duration_ms = ticks_to_ms(ticks, bpm);
     return (uint32_t)duration_ms * TB_AUDIO_SAMPLE_RATE / 1000;
 }
 
@@ -174,8 +174,6 @@ static void advance_to_next_note(struct channel_state *ch, int voice_idx) {
         next = pool_first_note(pool);
     } 
 
-    ch->channel_active = next != NULL; // If we have a next note, channel is active; if not, it may become inactive
-
     if (next) {
         ch->voices[voice_idx].current_note = next;
         ch->voices[voice_idx].total_samples = duration_ticks_to_samples(next->duration, ch->sheet.tempo_bpm);
@@ -183,6 +181,12 @@ static void advance_to_next_note(struct channel_state *ch, int voice_idx) {
         // Don't reset phase - preserve for smooth transitions
     } else {
         ch->voices[voice_idx].active = false;
+
+        // The channel plays on until its last voice has ended
+        ch->channel_active = false;
+        for (int v = 0; v < MY_ABC_MAX_VOICES; v++) {
+            if (ch->voices[v].active) ch->channel_active = true;
+        }
     }
 }
 
