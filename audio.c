@@ -15,6 +15,7 @@
 #include "ABC-parser/abc_parser.h"
 #include "memory.h"
 #include "sine_table.h"
+#include "random.h"
 
 #define M_PI 3.14159265358979323846
 #define GAIN 4000
@@ -40,6 +41,7 @@ struct BandpassState {
     float band;  // Band-pass output
     float freq;  // frequency the coefficient below was computed for
     float f;     // filter coefficient for that frequency
+    uint32_t noise;  // xorshift32 state for the white noise input (0 = not seeded yet)
 };
 
 // Channel state for playback - each channel can have multiple voices from ABC.
@@ -108,7 +110,9 @@ static float bandpass_filter(struct BandpassState *state, float freq) {
 
     // State-variable filter update
     state->low += f * state->band;
-    float high = (rand() / (float)RAND_MAX * 2.0f - 1.0f) - state->low - q * state->band;
+    if (state->noise == 0) state->noise = 0x2545F491;
+    float white = (float)xorshift32(&state->noise) / 4294967296.0f * 2.0f - 1.0f;   // -1 .. 1
+    float high = white - state->low - q * state->band;
     state->band += f * high;
 
     return state->band;

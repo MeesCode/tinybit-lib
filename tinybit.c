@@ -15,14 +15,13 @@
 #include "input.h"
 #include "font.h"
 #include "lua_scripts.h"
+#include "random.h"
 
 #include "lua/lua.h"
 #include "lua/lualib.h"
 #include "lua/lauxlib.h"
 
 static bool running = true;
-static int sleep_ms = 0;
-static int sleep_start_time = 0;
 long max_memory_usage = 0;
 
 static lua_State* L;
@@ -72,6 +71,10 @@ static void emit_lua_error(lua_State* l, int with_trace) {
     lua_pop(l, 1);
 }
 
+void tinybit_srand(uint32_t seed){
+    tb_srand(seed | 1);
+}
+
 // Initialize the TinyBit system with memory, input state, and audio buffer pointers
 void tinybit_init(struct TinyBitMemory* memory) {
     if (!memory) {
@@ -81,8 +84,10 @@ void tinybit_init(struct TinyBitMemory* memory) {
     tinybit_memory = memory;
 
     // initialize memory
-    srand(time(NULL));
     memory_init();
+
+    tb_srand((uint32_t)time(NULL));
+
     lua_pool_reset();
     tb_audio_init();
     cartridge_init();
@@ -91,8 +96,6 @@ void tinybit_init(struct TinyBitMemory* memory) {
 
     // reset frame loop state so a re-init mid-session starts from a clean slate
     running = true;
-    sleep_ms = 0;
-    sleep_start_time = 0;
 
     // set up lua VM
     L = lua_pool_newstate();
@@ -110,6 +113,11 @@ bool tinybit_start(){
     size_t script_len = strlen(script);
 
     set_initial_button_state();
+
+    // Mix the start time into the random seed
+    if (get_ticks_ms_func) {
+        tb_srand(tinybit_memory->state.random_state ^ (uint32_t)get_ticks_ms_func());
+    }
 
     if (luaL_loadbuffer(L, script, script_len, "=script") != LUA_OK) {
         // Compile error — no Lua stack yet, so no traceback.
@@ -151,8 +159,8 @@ void tinybit_stop() {
 }
 
 void tinybit_sleep(int ms) {
-    sleep_ms = ms;
-    sleep_start_time = get_ticks_ms_func();
+    tinybit_memory->state.sleep_ms = ms;
+    tinybit_memory->state.sleep_start_time = get_ticks_ms_func();
 }
 
 // Current Lua heap usage in bytes; capacity is TB_MEM_LUA_STATE_SIZE.
@@ -174,8 +182,8 @@ void tinybit_loop() {
     uint32_t display_time;
     uint32_t audio_time;
 
-    frame_time = get_ticks_ms_func();
-    start_time = frame_time;
+    tinybit_memory->state.frame_time = get_ticks_ms_func();
+    start_time = tinybit_memory->state.frame_time;
 
     // INPUT
     input_func();
@@ -183,8 +191,9 @@ void tinybit_loop() {
     start_time += input_time;
 
     // LOGIC
-    if(sleep_ms == 0 || get_ticks_ms_func() - sleep_start_time >= sleep_ms) {
-        sleep_ms = 0;
+    struct TinyBitState *state = &tinybit_memory->state;
+    if(state->sleep_ms == 0 || get_ticks_ms_func() - state->sleep_start_time >= state->sleep_ms) {
+        state->sleep_ms = 0;
         lua_pushcfunction(L, err_msgh);
         int msgh_idx = lua_gettop(L);
         lua_getglobal(L, "_draw");

@@ -86,9 +86,9 @@ void my_render_function() {
 
 // Poll input and update button states
 void my_input_function() {
-    // Read your platform's input and update tb_mem.button_input
-    tb_mem.button_input[TB_BUTTON_A] = read_button_a();
-    tb_mem.button_input[TB_BUTTON_B] = read_button_b();
+    // Read your platform's input and update tb_mem.state.button_input
+    tb_mem.state.button_input[TB_BUTTON_A] = read_button_a();
+    tb_mem.state.button_input[TB_BUTTON_B] = read_button_b();
     // ... etc for all buttons
 }
 
@@ -101,6 +101,21 @@ int my_timer_function() {
 void my_audio_function() {
     // Read tb_mem.audio_buffer (367 int16_t samples) and queue to audio device
 }
+```
+
+### Random Seed
+
+`tinybit_init()` seeds the Lua `random()` function from `time(NULL)`, and each
+game start mixes in the current time from the `get_ticks_ms` callback. On a
+platform without a real-time clock, `time()` doesn't help: it returns a
+constant, or (like the Pico SDK) the seconds since boot, so every boot starts
+with the same random numbers. Such platforms must call `tinybit_srand()` after
+`tinybit_init()` with a seed that differs per boot, for example from a hardware
+random generator:
+
+```c
+tinybit_init(&tb_mem);
+tinybit_srand(get_rand_32());   // Pico SDK: pico_rand
 ```
 
 ## Memory Layout

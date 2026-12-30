@@ -15,7 +15,6 @@
 
 static char log_buffer[256];
 void (*log_func)(const char*);
-long frame_time = 0;
 
 // Lua bindings (registered in lua_setup, defined below)
 static int lua_log(lua_State* L);
@@ -341,7 +340,7 @@ static int lua_copy_disp(lua_State* L) {
 
 // Lua function to get current frame time in milliseconds
 static int lua_millis(lua_State* L) {
-    lua_Integer m = frame_time;
+    lua_Integer m = tinybit_memory->state.frame_time;
     lua_pushinteger(L, m);
     return 1;
 }

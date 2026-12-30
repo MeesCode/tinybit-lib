@@ -20,7 +20,6 @@ static size_t cartridge_index = 0;
 static pngle_t *pngle;
 static int pending_gameload = -1;
 
-static struct TinyBitHeader header;
 static bool header_parsed = false;
 
 static uint16_t read_u16_le(const uint8_t* p) {
@@ -54,10 +53,11 @@ static void parse_header(const uint8_t* h, struct TinyBitHeader* out) {
     out->package_date = read_u32_le(&h[142]);
 }
 
-static void parse_and_log_header(void) {
-    parse_header(tinybit_memory->header, &header);
-
+static void log_header(void) {
     if (!log_func) return;
+
+    struct TinyBitHeader header;
+    parse_header(tinybit_memory->header, &header);
 
     time_t ts = (time_t)header.package_date;
     struct tm* tm_info = gmtime(&ts);
@@ -92,7 +92,7 @@ static void decode_pixel_load_game(pngle_t *pngle, uint32_t x, uint32_t y, uint3
         tinybit_memory->header[cartridge_index] = decoded;
         cartridge_index++;
         if (cartridge_index == TB_HEADER_SIZE && !header_parsed) {
-            parse_and_log_header();
+            log_header();
             header_parsed = true;
         }
         return;
@@ -264,7 +264,6 @@ void cartridge_destroy(void) {
 void cartridge_reset(void) {
     cartridge_index = 0;
     header_parsed = false;
-    memset(&header, 0, sizeof(header));
     // Header bytes in tinybit_memory->header are zeroed by memory_init()
     // on the next tinybit_init and overwritten by the next cartridge feed.
 }
@@ -276,10 +275,6 @@ bool cartridge_feed(const uint8_t* buffer, size_t size) {
     // got written into tinybit_memory->script.
     tinybit_memory->script[TB_MEM_SCRIPT_SIZE - 1] = '\0';
     return rc != -2;
-}
-
-const struct TinyBitHeader* cartridge_header(void) {
-    return header_parsed ? &header : NULL;
 }
 
 void cartridge_register_lua(lua_State* L) {

@@ -55,15 +55,22 @@ struct TinyBitState {                                     // offset
     int32_t  set_cursor_x;                                // 272
     int32_t  cursor_x;                                    // 276
     int32_t  cursor_y;                                    // 280
+    // time (milliseconds from the platform clock)
+    int32_t  frame_time;                                  // 284 (start of this frame, what millis() returns)
+    int32_t  sleep_ms;                                    // 288 (sleep() length, 0 = not sleeping)
+    int32_t  sleep_start_time;                            // 292
+    // random
+    uint32_t random_state;                                // 296 (xorshift32 state for random(), never 0)
     // colors (RGBA4444)
-    uint16_t fill_color;                                  // 284
-    uint16_t stroke_color;                                // 286
-    uint16_t text_color;                                  // 288
+    uint16_t fill_color;                                  // 300
+    uint16_t stroke_color;                                // 302
+    uint16_t text_color;                                  // 304
     // input, one byte per TinyBitButton (1 = pressed)
-    uint8_t  button_input[8];                             // 290
-    uint8_t  prev_button_input[8];                        // 298
-    uint8_t  reserved[2];                                 // 306 (padding)
-};                                                        // 308 bytes
+    uint8_t  button_input[8];                             // 306
+    uint8_t  prev_button_input[8];                        // 314
+    uint8_t  reserved[2];                                 // 322 (padding)
+};                                                        // 324 bytes
+                                                        // 308 bytes
 
 // Memory sizes
 #define TB_MEM_SPRITESHEET_SIZE     (TB_SCREEN_WIDTH * TB_SCREEN_HEIGHT * 2) // 32Kb
@@ -73,7 +80,6 @@ struct TinyBitState {                                     // offset
 #define TB_MEM_AUDIO_DATA_SIZE      (12 * 1024) // 12Kb
 #define TB_MEM_PNGLE_SIZE           (48 * 1024) // 48Kb
 #define TB_MEM_AUDIO_BUFFER_SIZE    (TB_AUDIO_FRAME_SAMPLES * 2) // 734 bytes (367 16-bit samples)
-#define TB_MEM_BUTTON_INPUT_SIZE    8 // 8 bytes (button inputs)
 
 struct TinyBitMemory {
     uint8_t  header[TB_HEADER_SIZE];
@@ -105,6 +111,7 @@ enum TinyBitButton {
 void tinybit_init(struct TinyBitMemory* memory);
 bool tinybit_feed_cartridge(const uint8_t* cartridge_buffer, size_t bytes);
 bool tinybit_start();
+void tinybit_srand(uint32_t seed);
 bool tinybit_restart();
 void tinybit_loop();
 void tinybit_stop();

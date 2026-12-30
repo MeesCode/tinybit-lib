@@ -8,6 +8,7 @@
 #include "graphics.h"
 #include "memory.h"
 #include "tinybit.h"
+#include "random.h"
 
 static const int sin_table[] = {
     0, 1143, 2287, 3429, 4571, 5711, 6850, 7986, 9120, 10252, 11380,
@@ -86,7 +87,7 @@ int random_range(int min, int max) {
         min = max;
         max = temp;
     }
-    return min + rand() / (RAND_MAX / (max - min + 1) + 1);
+    return min + tb_rand() / (TB_RAND_MAX / (max - min + 1) + 1);
 }
 
 // Draw a sprite from spritesheet to display with scaling and clipping
