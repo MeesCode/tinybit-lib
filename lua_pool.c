@@ -22,19 +22,19 @@
 // the low bit of `size` (sizes are pointer-aligned), and the list links are
 // stored inside the free blocks themselves.
 
-typedef struct BlockHeader {
+struct BlockHeader {
     size_t size;       // usable size (excluding header); bit 0 set = free
     size_t prev_size;  // usable size of the block before this one (0 for the first)
-} BlockHeader;
+};
 
 // Links stored in the payload of a free block
-typedef struct FreeLinks {
-    BlockHeader *next;
-    BlockHeader *prev;
-} FreeLinks;
+struct FreeLinks {
+    struct BlockHeader *next;
+    struct BlockHeader *prev;
+};
 
-#define BLOCK_HDR_SIZE (sizeof(BlockHeader))
-#define MIN_BLOCK_SIZE (sizeof(FreeLinks) > 8 ? sizeof(FreeLinks) : 8)
+#define BLOCK_HDR_SIZE (sizeof(struct BlockHeader))
+#define MIN_BLOCK_SIZE (sizeof(struct FreeLinks) > 8 ? sizeof(struct FreeLinks) : 8)
 #define FREE_BIT ((size_t)1)
 
 #define HEAP_START (tinybit_memory->lua_state)
@@ -42,47 +42,47 @@ typedef struct FreeLinks {
 
 static bool lua_heap_initialized = false;
 static size_t lua_heap_used = 0;
-static BlockHeader *free_head = NULL;
+static struct BlockHeader *free_head = NULL;
 
-static inline size_t block_size(const BlockHeader *h) { return h->size & ~FREE_BIT; }
-static inline bool block_free(const BlockHeader *h) { return (h->size & FREE_BIT) != 0; }
-static inline FreeLinks *links(BlockHeader *h) { return (FreeLinks *)((uint8_t *)h + BLOCK_HDR_SIZE); }
+static inline size_t block_size(const struct BlockHeader *h) { return h->size & ~FREE_BIT; }
+static inline bool block_free(const struct BlockHeader *h) { return (h->size & FREE_BIT) != 0; }
+static inline struct FreeLinks *links(struct BlockHeader *h) { return (struct FreeLinks *)((uint8_t *)h + BLOCK_HDR_SIZE); }
 
-static inline BlockHeader *next_block(BlockHeader *h) {
+static inline struct BlockHeader *next_block(struct BlockHeader *h) {
     uint8_t *next = (uint8_t *)h + BLOCK_HDR_SIZE + block_size(h);
-    return next < HEAP_END ? (BlockHeader *)next : NULL;
+    return next < HEAP_END ? (struct BlockHeader *)next : NULL;
 }
 
-static inline BlockHeader *prev_block(BlockHeader *h) {
+static inline struct BlockHeader *prev_block(struct BlockHeader *h) {
     if ((uint8_t *)h == HEAP_START) return NULL;
-    return (BlockHeader *)((uint8_t *)h - h->prev_size - BLOCK_HDR_SIZE);
+    return (struct BlockHeader *)((uint8_t *)h - h->prev_size - BLOCK_HDR_SIZE);
 }
 
 // tell the block after `h` how big `h` is now
-static inline void update_next_prev_size(BlockHeader *h) {
-    BlockHeader *next = next_block(h);
+static inline void update_next_prev_size(struct BlockHeader *h) {
+    struct BlockHeader *next = next_block(h);
     if (next) next->prev_size = block_size(h);
 }
 
-static void list_remove(BlockHeader *h) {
-    FreeLinks *l = links(h);
+static void list_remove(struct BlockHeader *h) {
+    struct FreeLinks *l = links(h);
     if (l->prev) links(l->prev)->next = l->next; else free_head = l->next;
     if (l->next) links(l->next)->prev = l->prev;
 }
 
 // put `h` where `old` is in the free list (same address order position)
-static void list_replace(BlockHeader *old, BlockHeader *h) {
-    FreeLinks *o = links(old);
-    FreeLinks *n = links(h);
-    BlockHeader *next = o->next, *prev = o->prev;
+static void list_replace(struct BlockHeader *old, struct BlockHeader *h) {
+    struct FreeLinks *o = links(old);
+    struct FreeLinks *n = links(h);
+    struct BlockHeader *next = o->next, *prev = o->prev;
     n->next = next;
     n->prev = prev;
     if (prev) links(prev)->next = h; else free_head = h;
     if (next) links(next)->prev = h;
 }
 
-static void list_insert_sorted(BlockHeader *h) {
-    BlockHeader *prev = NULL, *cur = free_head;
+static void list_insert_sorted(struct BlockHeader *h) {
+    struct BlockHeader *prev = NULL, *cur = free_head;
     while (cur && cur < h) {
         prev = cur;
         cur = links(cur)->next;
@@ -94,7 +94,7 @@ static void list_insert_sorted(BlockHeader *h) {
 }
 
 static void lua_heap_init(void) {
-    BlockHeader *first = (BlockHeader *)HEAP_START;
+    struct BlockHeader *first = (struct BlockHeader *)HEAP_START;
     first->size = (TB_MEM_LUA_STATE_SIZE - BLOCK_HDR_SIZE) | FREE_BIT;
     first->prev_size = 0;
     links(first)->next = NULL;
@@ -109,13 +109,13 @@ static void *pool_alloc(size_t size) {
     size = (size + sizeof(void*) - 1) & ~(sizeof(void*) - 1);
     if (size < MIN_BLOCK_SIZE) size = MIN_BLOCK_SIZE;
 
-    for (BlockHeader *h = free_head; h; h = links(h)->next) {
+    for (struct BlockHeader *h = free_head; h; h = links(h)->next) {
         size_t avail = block_size(h);
         if (avail < size) continue;
 
         if (avail >= size + BLOCK_HDR_SIZE + MIN_BLOCK_SIZE) {
             // split: the remainder stays free and takes h's place in the list
-            BlockHeader *rest = (BlockHeader *)((uint8_t *)h + BLOCK_HDR_SIZE + size);
+            struct BlockHeader *rest = (struct BlockHeader *)((uint8_t *)h + BLOCK_HDR_SIZE + size);
             rest->size = (avail - size - BLOCK_HDR_SIZE) | FREE_BIT;
             rest->prev_size = size;
             list_replace(h, rest);
@@ -134,11 +134,11 @@ static void *pool_alloc(size_t size) {
 static void pool_free(void *ptr) {
     if (!ptr) return;
 
-    BlockHeader *h = (BlockHeader *)((uint8_t *)ptr - BLOCK_HDR_SIZE);
+    struct BlockHeader *h = (struct BlockHeader *)((uint8_t *)ptr - BLOCK_HDR_SIZE);
     lua_heap_used -= block_size(h);
 
-    BlockHeader *prev = prev_block(h);
-    BlockHeader *next = next_block(h);
+    struct BlockHeader *prev = prev_block(h);
+    struct BlockHeader *next = next_block(h);
 
     if (prev && block_free(prev)) {
         // merge into the free block before us (already in the list)

@@ -5,6 +5,11 @@
 #include <stdbool.h>
 #include <stdio.h>
 
+#define MY_ABC_MAX_CHORD_NOTES 3
+#define MY_ABC_MAX_VOICES 3
+#define MUSIC_MAX_NOTES 400
+#define SFX_MAX_NOTES 10
+
 #include "audio.h"
 #include "tinybit.h"
 #include "ABC-parser/abc_parser.h"
@@ -20,7 +25,7 @@
 #define NOISE_FILTER_Q 8.0f
 
 // sin(2 * pi * phase) for phase in [0, 1), from the 256-entry table with
-// linear interpolation (within ~1.6 dB SNR of sinf at TinyBit's output level)
+// linear interpolation (within ~1.6 d_b SNR of sinf at TinyBit's output level)
 static inline float table_sinf(float phase) {
     float pos  = phase * SINE_TABLE_SIZE;   // 0.0 .. 255.99
     int   i    = (int)pos;                  // entry just below
@@ -29,10 +34,40 @@ static inline float table_sinf(float phase) {
     return a + (sine_table[i + 1] - a) * frac;
 }
 
-struct channel_state *channels;
+// Bandpass filter state for pitched noise
+struct BandpassState {
+    float low;   // Low-pass output
+    float band;  // Band-pass output
+    float freq;  // frequency the coefficient below was computed for
+    float f;     // filter coefficient for that frequency
+};
+
+// Channel state for playback - each channel can have multiple voices from ABC.
+// Lives in tinybit_memory->audio_data (see tb_audio_init), not in the public
+// state: it holds pointers, so its layout differs per platform.
+struct ChannelState {
+    struct sheet sheet;
+    NotePool pools[MY_ABC_MAX_VOICES];
+
+    // Per-voice playback state
+    struct {
+        struct note *current_note;
+        uint32_t sample_processed;
+        uint32_t total_samples;
+        float phase[MY_ABC_MAX_CHORD_NOTES];  // Phase per chord note
+        enum Waveform waveform;
+        bool active;
+        struct BandpassState bp[MY_ABC_MAX_CHORD_NOTES];  // Bandpass filter state per chord note
+    } voices[MY_ABC_MAX_VOICES];
+
+    bool repeat;
+    bool channel_active;
+};
+
+static struct ChannelState *channels;
 
 // Map voice ID to waveform
-static WAVEFORM voice_id_to_waveform(const char *voice_id) {
+static enum Waveform voice_id_to_waveform(const char *voice_id) {
     if (!voice_id || voice_id[0] == '\0') return SINE;
     if (strcmp(voice_id, "SINE") == 0) return SINE;
     if (strcmp(voice_id, "SAW") == 0) return SAW;
@@ -62,7 +97,7 @@ static uint32_t duration_ticks_to_samples(uint16_t ticks, uint16_t bpm) {
 
 // State-variable bandpass filter for pitched noise
 // Returns the bandpass output centered on the given frequency
-static float bandpass_filter(struct bandpass_state *state, float freq) {
+static float bandpass_filter(struct BandpassState *state, float freq) {
     // Filter coefficient only depends on the frequency: recompute it when the note changes
     if (freq != state->freq) {
         state->freq = freq;
@@ -79,7 +114,7 @@ static float bandpass_filter(struct bandpass_state *state, float freq) {
     return state->band;
 }
 
-static void init_channel(struct channel_state *ch, struct note *storage[], uint16_t note_capacity) {
+static void init_channel(struct ChannelState *ch, struct note *storage[], uint16_t note_capacity) {
     for (int v = 0; v < MY_ABC_MAX_VOICES; v++) {
         note_pool_init(&ch->pools[v], storage[v], note_capacity, MY_ABC_MAX_CHORD_NOTES);
     }
@@ -105,15 +140,13 @@ static void init_channel(struct channel_state *ch, struct note *storage[], uint1
 
 void tb_audio_init() {
 
-    channels = tinybit_memory->state.channels;
-
     const size_t sfx_notes_size = sizeof(struct note) * MY_ABC_MAX_VOICES * SFX_MAX_NOTES;
     const size_t music_notes_size = sizeof(struct note) * MY_ABC_MAX_VOICES * MUSIC_MAX_NOTES;
 
     // Layout in audio_data: [sfx notes][music notes][channel states]
     struct note *sfx_base = (struct note *)tinybit_memory->audio_data;
     struct note *music_base = (struct note *)(tinybit_memory->audio_data + sfx_notes_size);
-    channels = (struct channel_state *)(tinybit_memory->audio_data + sfx_notes_size + music_notes_size);
+    channels = (struct ChannelState *)(tinybit_memory->audio_data + sfx_notes_size + music_notes_size);
 
     struct note *sfx_ptrs[MY_ABC_MAX_VOICES] = {
         &sfx_base[0 * SFX_MAX_NOTES],
@@ -131,7 +164,7 @@ void tb_audio_init() {
 }
 
 // Advance to the next note in a voice
-static void advance_to_next_note(struct channel_state *ch, int voice_idx) {
+static void advance_to_next_note(struct ChannelState *ch, int voice_idx) {
     if (voice_idx >= MY_ABC_MAX_VOICES) return;
 
     NotePool *pool = &ch->pools[voice_idx];
@@ -165,7 +198,7 @@ void process_audio() {
     memset(tinybit_memory->audio_buffer, 0, TB_MEM_AUDIO_BUFFER_SIZE);
 
     for (int ch_idx = 0; ch_idx < NUM_CHANNELS; ch_idx++) {
-        struct channel_state *channel = &channels[ch_idx];
+        struct ChannelState *channel = &channels[ch_idx];
 
         if (!channel->channel_active) continue;
 
@@ -251,11 +284,11 @@ bool is_channel_active(int channel_num) {
 
 // Load ABC notation into a specific channel
 // The ABC can contain multiple voices which will be parsed into separate voice states
-int audio_load_abc(int channel_num, const char *abc_string, WAVEFORM waveform, bool repeat) {
+int audio_load_abc(int channel_num, const char *abc_string, enum Waveform waveform, bool repeat) {
     if (channel_num < 0 || channel_num >= NUM_CHANNELS) return -1;
     if (!abc_string) return -1;
 
-    struct channel_state *ch = &channels[channel_num];
+    struct ChannelState *ch = &channels[channel_num];
 
     // Reset the sheet (also resets all pools)
     sheet_reset(&ch->sheet);

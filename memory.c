@@ -23,7 +23,8 @@ void mem_copy(int dst, int src, int size) {
     if (src > mem_size || size > mem_size - src) {
         return;
     }
-    memmove(&tinybit_memory[dst], &tinybit_memory[src], size);
+    uint8_t *mem = (uint8_t *)tinybit_memory;
+    memmove(mem + dst, mem + src, size);
 }
 
 // Read a byte from TinyBit memory at specified address
@@ -32,7 +33,7 @@ uint8_t mem_peek(int dst) {
     if (dst < 0 || dst >= mem_size) {
         return 0;
     }
-    return *(uint8_t*)&tinybit_memory[dst];
+    return ((uint8_t *)tinybit_memory)[dst];
 }
 
 // Write a byte to TinyBit memory at specified address
@@ -41,5 +42,5 @@ void mem_poke(int dst, int val) {
     if (dst < 0 || dst >= mem_size) {
         return;
     }
-    *(uint8_t*)&tinybit_memory[dst] = val & 0xff;
+    ((uint8_t *)tinybit_memory)[dst] = val & 0xff;
 }

@@ -6,8 +6,8 @@
 #include "assets/basic_font.h"
 #include "tinybit.h"
 
-static const int fontWidth = 4;
-static const int fontHeight = 6;
+static const int font_width = 4;
+static const int font_height = 6;
 
 static const char characters[16 * 8] = {
 	'?', '"', '%', '\'', '(', ')', '*', '+', ',', '-', '.', '/', '!',  ' ', ' ', ' ',
@@ -22,22 +22,22 @@ static const char characters[16 * 8] = {
 
 // Reset all font state to defaults (called from tinybit_init)
 void font_init() {
-	tinybit_memory->state.setCursorX = 0;
-	tinybit_memory->state.cursorX = 0;
-	tinybit_memory->state.cursorY = 0;
-	tinybit_memory->state.textColor = 0xFFFF;
+	tinybit_memory->state.set_cursor_x = 0;
+	tinybit_memory->state.cursor_x = 0;
+	tinybit_memory->state.cursor_y = 0;
+	tinybit_memory->state.text_color = 0xFFFF;
 }
 
 // Set the text color for font rendering
 void font_text_color(uint16_t color) {
-	tinybit_memory->state.textColor = color;
+	tinybit_memory->state.text_color = color;
 }
 
 // Set the cursor position for text rendering
 void font_cursor(int x, int y) {
-	tinybit_memory->state.setCursorX = x;
-	tinybit_memory->state.cursorX = x;
-	tinybit_memory->state.cursorY = y;
+	tinybit_memory->state.set_cursor_x = x;
+	tinybit_memory->state.cursor_x = x;
+	tinybit_memory->state.cursor_y = y;
 }
 
 // Print text string at current cursor position using bitmap font
@@ -49,8 +49,8 @@ void font_print(const char* str) {
 
 		// process newline character
 		if (*ptr == '\n') {
-			tinybit_memory->state.cursorY += fontHeight;
-			tinybit_memory->state.cursorX = tinybit_memory->state.setCursorX;
+			tinybit_memory->state.cursor_y += font_height;
+			tinybit_memory->state.cursor_x = tinybit_memory->state.set_cursor_x;
 			ptr++;
 			continue;
 		}
@@ -65,35 +65,35 @@ void font_print(const char* str) {
 		}
 
 		// draw the character using direct pixel blending
-		int charRow = location / 16;
-		int charCol = location % 16;
+		int char_row = location / 16;
+		int char_col = location % 16;
 
-		for (int y = 0; y < fontHeight; y++) {
-			for (int x = 0; x < fontWidth; x++) {
-				int px = tinybit_memory->state.cursorX + x - tinybit_memory->state.cameraX;
-				int py = tinybit_memory->state.cursorY + y - tinybit_memory->state.cameraY;
+		for (int y = 0; y < font_height; y++) {
+			for (int x = 0; x < font_width; x++) {
+				int px = tinybit_memory->state.cursor_x + x - tinybit_memory->state.camera_x;
+				int py = tinybit_memory->state.cursor_y + y - tinybit_memory->state.camera_y;
 				
 				if (px >= 0 && px < TB_SCREEN_WIDTH && py >= 0 && py < TB_SCREEN_HEIGHT) {
-					int byteIndex = (charRow * (fontHeight+2)+y) * 16 + charCol;
+					int byte_index = (char_row * (font_height+2)+y) * 16 + char_col;
 					
 					// Bounds check for font array access
-					if (byteIndex >= 0 && byteIndex < sizeof(basic_font)) {
-						int bitPosition = 7 - x;
-						uint8_t font_byte = basic_font[byteIndex];
+					if (byte_index >= 0 && byte_index < sizeof(basic_font)) {
+						int bit_position = 7 - x;
+						uint8_t font_byte = basic_font[byte_index];
 						uint16_t* pixel = &tinybit_memory->display[py * TB_SCREEN_WIDTH + px];
 
-						if ((font_byte >> bitPosition) & 1) {
-							blend(pixel, tinybit_memory->state.textColor);
+						if ((font_byte >> bit_position) & 1) {
+							blend(pixel, tinybit_memory->state.text_color);
 						}
 						else {
-							blend(pixel, tinybit_memory->state.fillColor);
+							blend(pixel, tinybit_memory->state.fill_color);
 						}
 					}
 				}
 			}
 		}
 
-		tinybit_memory->state.cursorX += fontWidth;
+		tinybit_memory->state.cursor_x += font_width;
 		ptr++;
 	}
 

@@ -55,12 +55,12 @@ static int lua_sleep(lua_State* L);
 
 // Named palette exposed to Lua as all-caps globals (RED, DARK_BLUE, ...).
 // Values are plain 8-bit RGB; they are packed like rgb() at registration.
-struct palette_color {
+struct PaletteColor {
     const char* name;
     uint8_t r, g, b;
 };
 
-static const struct palette_color palette_colors[] = {
+static const struct PaletteColor palette_colors[] = {
     {"BLACK",       0x00, 0x00, 0x00},
     {"DARK_BLUE",   0x1D, 0x2B, 0x53},
     {"DARK_PURPLE", 0x7E, 0x25, 0x53},
@@ -132,7 +132,7 @@ void lua_setup(lua_State* L) {
 
     // named palette colors, packed the same way rgb(r, g, b) packs them
     for (size_t i = 0; i < sizeof(palette_colors) / sizeof(palette_colors[0]); i++) {
-        const struct palette_color* c = &palette_colors[i];
+        const struct PaletteColor* c = &palette_colors[i];
         lua_pushinteger(L, pack_color(c->r, c->g, c->b, 255));
         lua_setglobal(L, c->name);
     }
@@ -271,38 +271,38 @@ static int lua_line(lua_State* L) {
         return 0;
     }
 
-    int sourceX1 = (int)luaL_checknumber(L, 1);
-    int sourceY1 = (int)luaL_checknumber(L, 2);
-    int sourceX2 = (int)luaL_checknumber(L, 3);
-    int sourceY2 = (int)luaL_checknumber(L, 4);
+    int source_x1 = (int)luaL_checknumber(L, 1);
+    int source_y1 = (int)luaL_checknumber(L, 2);
+    int source_x2 = (int)luaL_checknumber(L, 3);
+    int source_y2 = (int)luaL_checknumber(L, 4);
 
-    draw_line(sourceX1, sourceY1, sourceX2, sourceY2);
+    draw_line(source_x1, source_y1, source_x2, source_y2);
     return 0;
 }
 
-static int lua_sprite_copy(lua_State* L, TARGET target) {
+static int lua_sprite_copy(lua_State* L, enum Target target) {
     if (lua_gettop(L) != 8 && lua_gettop(L) != 9) {
         return 0;
     }
 
-    int sourceX = (int)luaL_checknumber(L, 1);
-    int sourceY = (int)luaL_checknumber(L, 2);
-    int sourceW = (int)luaL_checknumber(L, 3);
-    int sourceH = (int)luaL_checknumber(L, 4);
+    int source_x = (int)luaL_checknumber(L, 1);
+    int source_y = (int)luaL_checknumber(L, 2);
+    int source_w = (int)luaL_checknumber(L, 3);
+    int source_h = (int)luaL_checknumber(L, 4);
 
-    int targetX = (int)luaL_checknumber(L, 5);
-    int targetY = (int)luaL_checknumber(L, 6);
-    int targetW = (int)luaL_checknumber(L, 7);
-    int targetH = (int)luaL_checknumber(L, 8);
+    int target_x = (int)luaL_checknumber(L, 5);
+    int target_y = (int)luaL_checknumber(L, 6);
+    int target_w = (int)luaL_checknumber(L, 7);
+    int target_h = (int)luaL_checknumber(L, 8);
 
     if(lua_gettop(L) == 8) {
-        draw_sprite(sourceX, sourceY, sourceW, sourceH, targetX, targetY, targetW, targetH, target);
+        draw_sprite(source_x, source_y, source_w, source_h, target_x, target_y, target_w, target_h, target);
         return 0;
     }
 
-    int targetR = (int)luaL_checknumber(L, 9);
+    int target_r = (int)luaL_checknumber(L, 9);
 
-    draw_sprite_rotated(sourceX, sourceY, sourceW, sourceH, targetX, targetY, targetW, targetH, targetR, target);
+    draw_sprite_rotated(source_x, source_y, source_w, source_h, target_x, target_y, target_w, target_h, target_r, target);
     return 0;
 }
 
@@ -314,8 +314,8 @@ static int lua_sprite(lua_State* L) {
     if (lua_gettop(L) == 3) {
 
         int n = (int)luaL_checknumber(L, 1);
-        int targetX = (int)luaL_checknumber(L, 2);
-        int targetY = (int)luaL_checknumber(L, 3);
+        int target_x = (int)luaL_checknumber(L, 2);
+        int target_y = (int)luaL_checknumber(L, 3);
 
         // invalid sprite number
         if(n < 1 || n > (TB_SCREEN_WIDTH / 8) * (TB_SCREEN_HEIGHT / 8)){
@@ -326,10 +326,10 @@ static int lua_sprite(lua_State* L) {
 
         // Spritesheet is TB_SCREEN_WIDTH x TB_SCREEN_HEIGHT laid out as 8x8 cells.
         int cells_per_row = TB_SCREEN_WIDTH / 8;
-        int sourceX = (n % cells_per_row) * 8;
-        int sourceY = (n / cells_per_row) * 8;
+        int source_x = (n % cells_per_row) * 8;
+        int source_y = (n / cells_per_row) * 8;
 
-        draw_sprite(sourceX, sourceY, 8, 8, targetX, targetY, 8, 8, TARGET_SPRITESHEET);
+        draw_sprite(source_x, source_y, 8, 8, target_x, target_y, 8, 8, TARGET_SPRITESHEET);
         return 0;
     }
     return lua_sprite_copy(L, TARGET_SPRITESHEET);

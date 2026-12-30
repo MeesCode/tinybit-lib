@@ -7,11 +7,11 @@ struct Color{
     uint8_t r, g, b, a;
 };
 
-typedef enum {
+enum Target {
 	TARGET_MEMORY,
     TARGET_DISPLAY,
     TARGET_SPRITESHEET
-} TARGET;
+};
 
 // Pack RGBA components (8-bit each, upper 4 bits used) into a RGBA4444 pixel
 static inline uint16_t pack_color(int r, int g, int b, int a) {
@@ -23,8 +23,8 @@ static inline uint16_t pack_color(int r, int g, int b, int a) {
 // Graphics function declarations
 void graphics_init();
 int random_range(int, int);
-void draw_sprite(int sourceX, int sourceY, int sourceW, int sourceH, int targetX, int targetY, int targetW, int targetH, TARGET target);
-void draw_sprite_rotated(int sourceX, int sourceY, int sourceW, int sourceH, int targetX, int targetY, int targetW, int targetH, int angleDegrees, TARGET target);
+void draw_sprite(int source_x, int source_y, int source_w, int source_h, int target_x, int target_y, int target_w, int target_h, enum Target target);
+void draw_sprite_rotated(int source_x, int source_y, int source_w, int source_h, int target_x, int target_y, int target_w, int target_h, int angle_degrees, enum Target target);
 void draw_rect(int x, int y, int w, int h);
 void draw_oval(int x, int y, int w, int h);
 void set_stroke(int width, uint16_t color);
