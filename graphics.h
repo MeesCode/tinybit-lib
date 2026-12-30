@@ -13,12 +13,6 @@ typedef enum {
     TARGET_SPRITESHEET
 } TARGET;
 
-// Pixel format: uint16_t where low byte = RRRRGGGG, high byte = BBBBAAAA
-extern uint16_t fillColor;
-
-extern int cameraX;
-extern int cameraY;
-
 // Pack RGBA components (8-bit each, upper 4 bits used) into a RGBA4444 pixel
 static inline uint16_t pack_color(int r, int g, int b, int a) {
     uint8_t rg = (r & 0xF0) | ((g >> 4) & 0x0F);
@@ -43,7 +37,6 @@ void sset(int x, int y, uint16_t color);
 uint16_t sget(int x, int y);
 void draw_line(int x1, int y1, int x2, int y2);
 void draw_cls(uint16_t color);
-#define MAX_POLYGON_POINTS 32
 void poly_add(int x, int y);
 void poly_clear();
 void draw_polygon();

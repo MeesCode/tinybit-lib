@@ -2,19 +2,8 @@
 #define AUDIO_H
 
 #include <stdbool.h>
+#include "tinybit.h"
 
-typedef enum {
-	SINE,
-	SAW,
-	SQUARE,
-	NOISE,
-	REST
-} WAVEFORM;
-
-// Channel indices
-#define CHANNEL_MUSIC 0
-#define CHANNEL_SFX 1
-#define NUM_CHANNELS 2
 
 // Audio initialization and processing
 void tb_audio_init();

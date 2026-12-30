@@ -6,16 +6,8 @@
 #include "assets/basic_font.h"
 #include "tinybit.h"
 
-// remembers last cursor call
-static int setCursorX = 0;
-
-// keeps track of active cursor position
-static int cursorX = 0;
-static int cursorY = 0;
-
 static const int fontWidth = 4;
 static const int fontHeight = 6;
-static uint16_t textColor = 0xFFFF;
 
 static const char characters[16 * 8] = {
 	'?', '"', '%', '\'', '(', ')', '*', '+', ',', '-', '.', '/', '!',  ' ', ' ', ' ',
@@ -30,22 +22,22 @@ static const char characters[16 * 8] = {
 
 // Reset all font state to defaults (called from tinybit_init)
 void font_init() {
-	setCursorX = 0;
-	cursorX = 0;
-	cursorY = 0;
-	textColor = 0xFFFF;
+	tinybit_memory->state.setCursorX = 0;
+	tinybit_memory->state.cursorX = 0;
+	tinybit_memory->state.cursorY = 0;
+	tinybit_memory->state.textColor = 0xFFFF;
 }
 
 // Set the text color for font rendering
 void font_text_color(uint16_t color) {
-	textColor = color;
+	tinybit_memory->state.textColor = color;
 }
 
 // Set the cursor position for text rendering
 void font_cursor(int x, int y) {
-	setCursorX = x;
-	cursorX = x;
-	cursorY = y;
+	tinybit_memory->state.setCursorX = x;
+	tinybit_memory->state.cursorX = x;
+	tinybit_memory->state.cursorY = y;
 }
 
 // Print text string at current cursor position using bitmap font
@@ -57,8 +49,8 @@ void font_print(const char* str) {
 
 		// process newline character
 		if (*ptr == '\n') {
-			cursorY += fontHeight;
-			cursorX = setCursorX;
+			tinybit_memory->state.cursorY += fontHeight;
+			tinybit_memory->state.cursorX = tinybit_memory->state.setCursorX;
 			ptr++;
 			continue;
 		}
@@ -78,8 +70,8 @@ void font_print(const char* str) {
 
 		for (int y = 0; y < fontHeight; y++) {
 			for (int x = 0; x < fontWidth; x++) {
-				int px = cursorX + x - cameraX;
-				int py = cursorY + y - cameraY;
+				int px = tinybit_memory->state.cursorX + x - tinybit_memory->state.cameraX;
+				int py = tinybit_memory->state.cursorY + y - tinybit_memory->state.cameraY;
 				
 				if (px >= 0 && px < TB_SCREEN_WIDTH && py >= 0 && py < TB_SCREEN_HEIGHT) {
 					int byteIndex = (charRow * (fontHeight+2)+y) * 16 + charCol;
@@ -91,17 +83,17 @@ void font_print(const char* str) {
 						uint16_t* pixel = &tinybit_memory->display[py * TB_SCREEN_WIDTH + px];
 
 						if ((font_byte >> bitPosition) & 1) {
-							blend(pixel, textColor);
+							blend(pixel, tinybit_memory->state.textColor);
 						}
 						else {
-							blend(pixel, fillColor);
+							blend(pixel, tinybit_memory->state.fillColor);
 						}
 					}
 				}
 			}
 		}
 
-		cursorX += fontWidth;
+		tinybit_memory->state.cursorX += fontWidth;
 		ptr++;
 	}
 

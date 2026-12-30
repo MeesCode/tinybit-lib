@@ -5,6 +5,8 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+#include "ABC-parser/abc_parser.h"
+
 // cartridge dimensions
 #define TB_CARTRIDGE_WIDTH 256
 #define TB_CARTRIDGE_HEIGHT 256
@@ -37,6 +39,86 @@ struct TinyBitHeader {
     uint32_t package_date;
 };
 
+// Channel indices
+#define CHANNEL_MUSIC 0
+#define CHANNEL_SFX 1
+#define NUM_CHANNELS 2
+
+#define MY_ABC_MAX_CHORD_NOTES 3
+#define MY_ABC_MAX_VOICES 3
+#define MUSIC_MAX_NOTES 400
+#define SFX_MAX_NOTES 10
+
+typedef enum {
+	SINE,
+	SAW,
+	SQUARE,
+	NOISE,
+	REST
+} WAVEFORM;
+
+
+// Bandpass filter state for pitched noise
+struct bandpass_state {
+    float low;   // Low-pass output
+    float band;  // Band-pass output
+    float freq;  // frequency the coefficient below was computed for
+    float f;     // filter coefficient for that frequency
+};
+
+// Channel state for playback - each channel can have multiple voices from ABC
+// Note storage is external (separate arrays for music vs SFX to save memory)
+struct channel_state {
+    struct sheet sheet;
+    NotePool pools[MY_ABC_MAX_VOICES];
+
+    // Per-voice playback state
+    struct {
+        struct note *current_note;
+        uint32_t sample_processed;
+        uint32_t total_samples;
+        float phase[MY_ABC_MAX_CHORD_NOTES];  // Phase per chord note
+        WAVEFORM waveform;
+        bool active;
+        struct bandpass_state bp[MY_ABC_MAX_CHORD_NOTES];  // Bandpass filter state per chord note
+    } voices[MY_ABC_MAX_VOICES];
+
+    bool repeat;
+    bool channel_active;
+};
+
+struct Point {
+    int x, y;
+};
+
+#define MAX_POLYGON_POINTS 32
+
+// game state
+struct TinyBitState {
+
+    // graphics
+    uint16_t fillColor;
+    uint16_t strokeColor;
+    int strokeWidth;
+    int cameraX;
+    int cameraY;
+    struct Point polygonPoints[MAX_POLYGON_POINTS];
+    int polygonPointCount;
+
+    // text
+    int setCursorX;
+    int cursorX;
+    int cursorY;
+    uint16_t textColor;
+
+    // audio
+    struct channel_state channels[NUM_CHANNELS];
+
+    // input
+    uint8_t button_input[8];
+    uint8_t prev_button_input[8];
+};
+
 // Memory sizes
 #define TB_MEM_SPRITESHEET_SIZE     (TB_SCREEN_WIDTH * TB_SCREEN_HEIGHT * 2) // 32Kb
 #define TB_MEM_DISPLAY_SIZE         (TB_SCREEN_WIDTH * TB_SCREEN_HEIGHT * 2) // 32Kb
@@ -56,9 +138,8 @@ struct TinyBitMemory {
     uint8_t  lua_state[TB_MEM_LUA_STATE_SIZE];
     uint8_t  audio_data[TB_MEM_AUDIO_DATA_SIZE];
     uint8_t  pngle_data[TB_MEM_PNGLE_SIZE];
-    int16_t  audio_buffer[TB_AUDIO_FRAME_SAMPLES];
-    uint8_t  button_input[TB_MEM_BUTTON_INPUT_SIZE];
-    uint8_t  user[TB_MEM_USER_SIZE];
+    int16_t  audio_buffer[TB_AUDIO_FRAME_SAMPLES];;
+    struct TinyBitState state;
 };
 
 #define TB_MEM_SIZE (sizeof(struct TinyBitMemory))

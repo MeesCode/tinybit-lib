@@ -9,19 +9,6 @@
 #include "memory.h"
 #include "tinybit.h"
 
-uint16_t fillColor = 0;
-static uint16_t strokeColor = 0;
-static int strokeWidth = 0;
-int cameraX;
-int cameraY;
-
-typedef struct {
-    int x, y;
-} Point;
-
-static Point polygonPoints[MAX_POLYGON_POINTS];
-static int polygonPointCount = 0;
-
 static const int sin_table[] = {
     0, 1143, 2287, 3429, 4571, 5711, 6850, 7986, 9120, 10252, 11380,
     12504, 13625, 14742, 15854, 16961, 18064, 19160, 20251, 21336, 22414,
@@ -36,12 +23,12 @@ static const int sin_table[] = {
 
 // Reset all graphics state to defaults (called from tinybit_init)
 void graphics_init() {
-    fillColor = 0;
-    strokeColor = 0;
-    strokeWidth = 0;
-    polygonPointCount = 0;
-    cameraX = 0;
-    cameraY = 0;
+    tinybit_memory->state.fillColor = 0;
+    tinybit_memory->state.strokeColor = 0;
+    tinybit_memory->state.strokeWidth = 0;
+    tinybit_memory->state.polygonPointCount = 0;
+    tinybit_memory->state.cameraX = 0;
+    tinybit_memory->state.cameraY = 0;
 }
 
 // Fast sine approximation using lookup table
@@ -111,8 +98,8 @@ void draw_sprite(int sourceX, int sourceY, int sourceW, int sourceH, int targetX
         src_buf = tinybit_memory->display;
     }
 
-    targetX -= cameraX;
-    targetY -= cameraY;
+    targetX -= tinybit_memory->state.cameraX;
+    targetY -= tinybit_memory->state.cameraY;
 
     int clipStartX = targetX < 0 ? -targetX : 0;
     int clipStartY = targetY < 0 ? -targetY : 0;
@@ -178,8 +165,8 @@ void draw_sprite_rotated(int sourceX, int sourceY, int sourceW, int sourceH, int
     int expandX = (expandedW - targetW) >> 1;
     int expandY = (expandedH - targetH) >> 1;
 
-    targetX -= cameraX;
-    targetY -= cameraY;
+    targetX -= tinybit_memory->state.cameraX;
+    targetY -= tinybit_memory->state.cameraY;
 
     int clipStartX = (targetX - expandX) < 0 ? -(targetX - expandX) : 0;
     int clipStartY = (targetY - expandY) < 0 ? -(targetY - expandY) : 0;
@@ -224,8 +211,8 @@ void draw_sprite_rotated(int sourceX, int sourceY, int sourceW, int sourceH, int
 // Draw a rectangle with optional stroke and fill
 void draw_rect(int x, int y, int w, int h) {
 
-    x -= cameraX;
-    y -= cameraY;
+    x -= tinybit_memory->state.cameraX;
+    y -= tinybit_memory->state.cameraY;
      
     if (w <= 0 || h <= 0) return;
 
@@ -238,45 +225,45 @@ void draw_rect(int x, int y, int w, int h) {
     if (x0 >= x1 || y0 >= y1) return;
 
     uint16_t* display = tinybit_memory->display;
-    int fillVisible = (fillColor & 0x0F00) != 0;
+    int fillVisible = (tinybit_memory->state.fillColor & 0x0F00) != 0;
 
     // stroke/fill is decided by position within the unclipped rect, so the
     // border stays on the real edges and is simply cut off at the screen edge
     for (int py = y0; py < y1; py++) {
         int ly = py - y;
-        bool strokeRow = ly < strokeWidth || ly >= h - strokeWidth;
+        bool strokeRow = ly < tinybit_memory->state.strokeWidth || ly >= h - tinybit_memory->state.strokeWidth;
 
         for (int px = x0; px < x1; px++) {
             int lx = px - x;
-            bool stroke = strokeRow || lx < strokeWidth || lx >= w - strokeWidth;
+            bool stroke = strokeRow || lx < tinybit_memory->state.strokeWidth || lx >= w - tinybit_memory->state.strokeWidth;
             if (!stroke && !fillVisible) {
                 // transparent fill: jump over the inside to the right border
-                px = x + w - strokeWidth - 1;
+                px = x + w - tinybit_memory->state.strokeWidth - 1;
                 continue;
             }
-            blend(&display[py * TB_SCREEN_WIDTH + px], stroke ? strokeColor : fillColor);
+            blend(&display[py * TB_SCREEN_WIDTH + px], stroke ? tinybit_memory->state.strokeColor : tinybit_memory->state.fillColor);
         }
     }
 }
 
 // Draw an oval with optional stroke and fill
 void draw_oval(int x, int y, int w, int h) {
-    x -= cameraX;
-    y -= cameraY;
+    x -= tinybit_memory->state.cameraX;
+    y -= tinybit_memory->state.cameraY;
 
     int rx = w >> 1;
     int ry = h >> 1;
     int rx2 = rx * rx;
     int ry2 = ry * ry;
 
-    int strokeRx = rx - strokeWidth;
-    int strokeRy = ry - strokeWidth;
+    int strokeRx = rx - tinybit_memory->state.strokeWidth;
+    int strokeRy = ry - tinybit_memory->state.strokeWidth;
     int strokeRx2 = strokeRx * strokeRx;
     int strokeRy2 = strokeRy * strokeRy;
 
     // a transparent fill draws nothing; without a stroke ring that's the whole oval
-    int fillVisible = (fillColor & 0x0F00) != 0;
-    int hasRing = strokeWidth > 0 && strokeRx > 0 && strokeRy > 0;
+    int fillVisible = (tinybit_memory->state.fillColor & 0x0F00) != 0;
+    int hasRing = tinybit_memory->state.strokeWidth > 0 && strokeRx > 0 && strokeRy > 0;
     if (!fillVisible && !hasRing) return;
 
     uint16_t* display = tinybit_memory->display;
@@ -300,10 +287,10 @@ void draw_oval(int x, int y, int w, int h) {
                 if (hasRing) {
                     int inner_test = dx2 * strokeRy2 + dy2 * strokeRx2;
                     if (inner_test > strokeRx2 * strokeRy2) {
-                        blend(&display[py * TB_SCREEN_WIDTH + px], strokeColor);
+                        blend(&display[py * TB_SCREEN_WIDTH + px], tinybit_memory->state.strokeColor);
                     }
                     else if (fillVisible) {
-                        blend(&display[py * TB_SCREEN_WIDTH + px], fillColor);
+                        blend(&display[py * TB_SCREEN_WIDTH + px], tinybit_memory->state.fillColor);
                     }
                     else if (dx < 0) {
                         // transparent fill: the inside of a row is symmetric around
@@ -312,7 +299,7 @@ void draw_oval(int x, int y, int w, int h) {
                     }
                 }
                 else {
-                    blend(&display[py * TB_SCREEN_WIDTH + px], fillColor);
+                    blend(&display[py * TB_SCREEN_WIDTH + px], tinybit_memory->state.fillColor);
                 }
             }
         }
@@ -321,30 +308,30 @@ void draw_oval(int x, int y, int w, int h) {
 
 // Set stroke color and width for drawing operations
 void set_stroke(int width, uint16_t color) {
-    strokeWidth = width >= 0 ? width : 0;
-    strokeColor = color;
+    tinybit_memory->state.strokeWidth = width >= 0 ? width : 0;
+    tinybit_memory->state.strokeColor = color;
 }
 
 // Set stroke width only, keeping the current stroke color
 void set_stroke_width(int width) {
-    strokeWidth = width >= 0 ? width : 0;
+    tinybit_memory->state.strokeWidth = width >= 0 ? width : 0;
 }
 
 // Set fill color for drawing operations
 void set_fill(uint16_t color) {
-    fillColor = color;
+    tinybit_memory->state.fillColor = color;
 }
 
 // Set camera location
 void set_camera(int x, int y) {
-    cameraX = x;
-    cameraY = y;
+    tinybit_memory->state.cameraX = x;
+    tinybit_memory->state.cameraY = y;
 }
 
 // Set a pixel at specified coordinates to a specific color
 void pset(int x, int y, uint16_t color) {
-    x -= cameraX;
-    y -= cameraY;
+    x -= tinybit_memory->state.cameraX;
+    y -= tinybit_memory->state.cameraY;
     if (x < 0 || x >= TB_SCREEN_WIDTH || y < 0 || y >= TB_SCREEN_HEIGHT) {
         return;
     }
@@ -354,8 +341,8 @@ void pset(int x, int y, uint16_t color) {
 
 // Get the color of a pixel at specified coordinates
 uint16_t pget(int x, int y) {
-    x -= cameraX;
-    y -= cameraY;
+    x -= tinybit_memory->state.cameraX;
+    y -= tinybit_memory->state.cameraY;
     if (x < 0 || x >= TB_SCREEN_WIDTH || y < 0 || y >= TB_SCREEN_HEIGHT) {
         return 0;
     }
@@ -383,12 +370,12 @@ uint16_t sget(int x, int y) {
 
 // Draw a line between two points using Bresenham's algorithm
 void draw_line(int x1, int y1, int x2, int y2) {
-    if (strokeWidth <= 0) return;
+    if (tinybit_memory->state.strokeWidth <= 0) return;
 
-    x1 -= cameraX;
-    y1 -= cameraY;
-    x2 -= cameraX;
-    y2 -= cameraY;
+    x1 -= tinybit_memory->state.cameraX;
+    y1 -= tinybit_memory->state.cameraY;
+    x2 -= tinybit_memory->state.cameraX;
+    y2 -= tinybit_memory->state.cameraY;
 
     uint16_t* display = tinybit_memory->display;
 
@@ -402,18 +389,18 @@ void draw_line(int x1, int y1, int x2, int y2) {
     int y = y1;
 
     while (1) {
-        if (strokeWidth == 1) {
+        if (tinybit_memory->state.strokeWidth == 1) {
             if (x >= 0 && x < TB_SCREEN_WIDTH && y >= 0 && y < TB_SCREEN_HEIGHT) {
-                blend(&display[y * TB_SCREEN_WIDTH + x], strokeColor);
+                blend(&display[y * TB_SCREEN_WIDTH + x], tinybit_memory->state.strokeColor);
             }
         } else {
-            int radius = strokeWidth >> 1;
+            int radius = tinybit_memory->state.strokeWidth >> 1;
             for (int dy = -radius; dy <= radius; dy++) {
                 for (int dx = -radius; dx <= radius; dx++) {
                     int px = x + dx;
                     int py = y + dy;
                     if (px >= 0 && px < TB_SCREEN_WIDTH && py >= 0 && py < TB_SCREEN_HEIGHT) {
-                        blend(&display[py * TB_SCREEN_WIDTH + px], strokeColor);
+                        blend(&display[py * TB_SCREEN_WIDTH + px], tinybit_memory->state.strokeColor);
                     }
                 }
             }
@@ -448,31 +435,31 @@ void draw_cls(uint16_t color) {
 
 // Add a point to the polygon vertex list
 void poly_add(int x, int y) {
-    if (polygonPointCount < MAX_POLYGON_POINTS) {
-        polygonPoints[polygonPointCount].x = x;
-        polygonPoints[polygonPointCount].y = y;
-        polygonPointCount++;
+    if (tinybit_memory->state.polygonPointCount < MAX_POLYGON_POINTS) {
+        tinybit_memory->state.polygonPoints[tinybit_memory->state.polygonPointCount].x = x;
+        tinybit_memory->state.polygonPoints[tinybit_memory->state.polygonPointCount].y = y;
+        tinybit_memory->state.polygonPointCount++;
     }
 }
 
 // Clear the polygon vertex list
 void poly_clear() {
-    polygonPointCount = 0;
+    tinybit_memory->state.polygonPointCount = 0;
 }
 
 // Draw a filled polygon using the current vertex list with optional stroke
 void draw_polygon() {
-    if (polygonPointCount < 3) return;
+    if (tinybit_memory->state.polygonPointCount < 3) return;
 
     uint16_t* display = tinybit_memory->display;
 
     // The points stay in game coordinates: the fill adds the camera offset
     // itself, and the outline goes through draw_line(), which adds it too
-    int minY = polygonPoints[0].y - cameraY;
+    int minY = tinybit_memory->state.polygonPoints[0].y - tinybit_memory->state.cameraY;
     int maxY = minY;
 
-    for (int i = 1; i < polygonPointCount; i++) {
-        int py = polygonPoints[i].y - cameraY;
+    for (int i = 1; i < tinybit_memory->state.polygonPointCount; i++) {
+        int py = tinybit_memory->state.polygonPoints[i].y - tinybit_memory->state.cameraY;
         if (py < minY) minY = py;
         if (py > maxY) maxY = py;
     }
@@ -483,20 +470,20 @@ void draw_polygon() {
     maxY = maxY >= TB_SCREEN_HEIGHT ? TB_SCREEN_HEIGHT - 1 : maxY;
 
     // A fully transparent fill draws nothing: skip the scanline pass and only stroke
-    int fillVisible = (fillColor & 0x0F00) != 0;
+    int fillVisible = (tinybit_memory->state.fillColor & 0x0F00) != 0;
 
     for (int y = minY; fillVisible && y <= maxY; y++) {
         int intersections[MAX_POLYGON_POINTS];
         int intersectionCount = 0;
 
-        for (int i = 0; i < polygonPointCount; i++) {
-            int j = (i + 1) % polygonPointCount;
-            int y1 = polygonPoints[i].y - cameraY;
-            int y2 = polygonPoints[j].y - cameraY;
+        for (int i = 0; i < tinybit_memory->state.polygonPointCount; i++) {
+            int j = (i + 1) % tinybit_memory->state.polygonPointCount;
+            int y1 = tinybit_memory->state.polygonPoints[i].y - tinybit_memory->state.cameraY;
+            int y2 = tinybit_memory->state.polygonPoints[j].y - tinybit_memory->state.cameraY;
 
             if ((y1 <= y && y2 > y) || (y2 <= y && y1 > y)) {
-                int x1 = polygonPoints[i].x - cameraX;
-                int x2 = polygonPoints[j].x - cameraX;
+                int x1 = tinybit_memory->state.polygonPoints[i].x - tinybit_memory->state.cameraX;
+                int x2 = tinybit_memory->state.polygonPoints[j].x - tinybit_memory->state.cameraX;
                 int x = x1 + ((y - y1) * (x2 - x1)) / (y2 - y1);
                 intersections[intersectionCount++] = x;
             }
@@ -521,17 +508,17 @@ void draw_polygon() {
                 x2 = x2 >= TB_SCREEN_WIDTH ? TB_SCREEN_WIDTH - 1 : x2;
 
                 for (int x = x1; x <= x2; x++) {
-                    blend(&display[y * TB_SCREEN_WIDTH + x], fillColor);
+                    blend(&display[y * TB_SCREEN_WIDTH + x], tinybit_memory->state.fillColor);
                 }
             }
         }
     }
 
-    if (strokeWidth > 0) {
-        for (int i = 0; i < polygonPointCount; i++) {
-            int j = (i + 1) % polygonPointCount;
-            draw_line(polygonPoints[i].x, polygonPoints[i].y,
-                     polygonPoints[j].x, polygonPoints[j].y);
+    if (tinybit_memory->state.strokeWidth > 0) {
+        for (int i = 0; i < tinybit_memory->state.polygonPointCount; i++) {
+            int j = (i + 1) % tinybit_memory->state.polygonPointCount;
+            draw_line(tinybit_memory->state.polygonPoints[i].x, tinybit_memory->state.polygonPoints[i].y,
+                     tinybit_memory->state.polygonPoints[j].x, tinybit_memory->state.polygonPoints[j].y);
         }
     }
 }

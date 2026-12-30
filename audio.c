@@ -5,11 +5,6 @@
 #include <stdbool.h>
 #include <stdio.h>
 
-#define MY_ABC_MAX_CHORD_NOTES 3
-#define MY_ABC_MAX_VOICES 3
-#define MUSIC_MAX_NOTES 400
-#define SFX_MAX_NOTES 10
-
 #include "audio.h"
 #include "tinybit.h"
 #include "ABC-parser/abc_parser.h"
@@ -24,14 +19,6 @@
 // Bandpass filter Q factor (higher = narrower bandwidth, more tonal)
 #define NOISE_FILTER_Q 8.0f
 
-// Bandpass filter state for pitched noise
-struct bandpass_state {
-    float low;   // Low-pass output
-    float band;  // Band-pass output
-    float freq;  // frequency the coefficient below was computed for
-    float f;     // filter coefficient for that frequency
-};
-
 // sin(2 * pi * phase) for phase in [0, 1), from the 256-entry table with
 // linear interpolation (within ~1.6 dB SNR of sinf at TinyBit's output level)
 static inline float table_sinf(float phase) {
@@ -42,28 +29,7 @@ static inline float table_sinf(float phase) {
     return a + (sine_table[i + 1] - a) * frac;
 }
 
-// Channel state for playback - each channel can have multiple voices from ABC
-// Note storage is external (separate arrays for music vs SFX to save memory)
-struct channel_state {
-    struct sheet sheet;
-    NotePool pools[MY_ABC_MAX_VOICES];
-
-    // Per-voice playback state
-    struct {
-        struct note *current_note;
-        uint32_t sample_processed;
-        uint32_t total_samples;
-        float phase[MY_ABC_MAX_CHORD_NOTES];  // Phase per chord note
-        WAVEFORM waveform;
-        bool active;
-        struct bandpass_state bp[MY_ABC_MAX_CHORD_NOTES];  // Bandpass filter state per chord note
-    } voices[MY_ABC_MAX_VOICES];
-
-    bool repeat;
-    bool channel_active;
-};
-
-static struct channel_state *channels;
+struct channel_state *channels;
 
 // Map voice ID to waveform
 static WAVEFORM voice_id_to_waveform(const char *voice_id) {
@@ -138,6 +104,8 @@ static void init_channel(struct channel_state *ch, struct note *storage[], uint1
 }
 
 void tb_audio_init() {
+
+    channels = tinybit_memory->state.channels;
 
     const size_t sfx_notes_size = sizeof(struct note) * MY_ABC_MAX_VOICES * SFX_MAX_NOTES;
     const size_t music_notes_size = sizeof(struct note) * MY_ABC_MAX_VOICES * MUSIC_MAX_NOTES;
