@@ -73,7 +73,7 @@ static enum Waveform voice_id_to_waveform(const char *voice_id) {
     // use strncmp so that channel names like TRI1, TRI2 can be used
     if (!voice_id || voice_id[0] == '\0') return SINE;
     if (strncmp(voice_id, "SINE", 4) == 0) return SINE;
-    if (strncmp(voice_id, "SIN", 4) == 0) return SINE;
+    if (strncmp(voice_id, "SIN", 3) == 0) return SINE;
     if (strncmp(voice_id, "SAW", 3) == 0) return SAW;
     if (strncmp(voice_id, "TRI", 3) == 0) return TRI; // or TRIANGLE
     if (strncmp(voice_id, "SQUARE", 6) == 0) return SQUARE;

@@ -204,7 +204,42 @@ Button constants: `A`, `B`, `UP`, `DOWN`, `LEFT`, `RIGHT`, `START`, `SELECT`
 
 Tempo is set per-score via the ABC `Q:` header (e.g. `Q:1/4=120`).
 
-Waveform constants: `SINE`, `SAW`, `SQUARE`, `NOISE`
+### Waveforms
+
+A score picks its sound per voice: the start of the voice's name in its `V:`
+line is the waveform. Names are uppercase. A name that starts with none of
+these (`V:MELODY`), or no `V:` line at all, plays as `SINE`.
+
+| Voice | Short | Sound | Good for |
+| --- | --- | --- | --- |
+| `V:SINE` | `V:SIN` | pure, soft tone | gentle melodies, the default |
+| `V:TRI` | | soft and a little hollow, close to a sine | basslines, flute-like melodies |
+| `V:SQUARE` | `V:SQR` | hollow and buzzy, the classic chiptune lead | lead melodies |
+| `V:SAW` | | bright and brassy | chords, strings, brass |
+| `V:NOISE` | `V:NSE` | hiss without a clear pitch; the note sets how high or low it sounds | drums, explosions, wind |
+
+The engine balances the loudness of the waveforms, so switching one doesn't
+make a voice much louder or softer.
+
+A score has up to 3 voices, playing at the same time. The full name tells the
+voices apart, so for two voices with the same waveform, add a number (or
+anything else) after it: `V:SQUARE1` and `V:SQUARE2` are two square voices. A
+later `V:` line with exactly the same name continues that voice.
+
+```lua
+music([[
+X:1
+L:1/8
+Q:1/4=120
+K:C
+V:SQUARE1
+cdeg e2c2 | dedc B2G2 |
+V:SQUARE2
+C2E2 G2E2 | B,2D2 G,4 |
+V:NOISE
+c2 z2 c2 z2 | c2 z2 cc z2 |
+]])
+```
 
 ### Memory
 - `peek(address)` - Read byte from user memory
@@ -224,8 +259,11 @@ Waveform constants: `SINE`, `SAW`, `SQUARE`, `NOISE`
 - `gameload(index)` - Load and start game by index
 
 ### Global Constants
-- `TB_SCREEN_WIDTH` (128) - Screen width in pixels
-- `TB_SCREEN_HEIGHT` (128) - Screen height in pixels
+- `SCREEN_WIDTH` (128) - Screen width in pixels
+- `SCREEN_HEIGHT` (128) - Screen height in pixels
+
+The older `TB_SCREEN_WIDTH` and `TB_SCREEN_HEIGHT` still work but are being
+phased out; use the names without `TB_` in new games.
 
 ## PNG Cartridge Format
 
