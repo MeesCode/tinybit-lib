@@ -8,6 +8,7 @@ enum Waveform {
 	SAW,
 	SQUARE,
 	NOISE,
+	TRI,
 	REST
 };
 

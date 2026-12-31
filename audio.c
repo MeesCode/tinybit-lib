@@ -70,11 +70,16 @@ static struct ChannelState *channels;
 
 // Map voice ID to waveform
 static enum Waveform voice_id_to_waveform(const char *voice_id) {
+    // use strncmp so that channel names like TRI1, TRI2 can be used
     if (!voice_id || voice_id[0] == '\0') return SINE;
-    if (strcmp(voice_id, "SINE") == 0) return SINE;
-    if (strcmp(voice_id, "SAW") == 0) return SAW;
-    if (strcmp(voice_id, "SQUARE") == 0) return SQUARE;
-    if (strcmp(voice_id, "NOISE") == 0) return NOISE;
+    if (strncmp(voice_id, "SINE", 4) == 0) return SINE;
+    if (strncmp(voice_id, "SIN", 4) == 0) return SINE;
+    if (strncmp(voice_id, "SAW", 3) == 0) return SAW;
+    if (strncmp(voice_id, "TRI", 3) == 0) return TRI; // or TRIANGLE
+    if (strncmp(voice_id, "SQUARE", 6) == 0) return SQUARE;
+    if (strncmp(voice_id, "SQR", 3) == 0) return SQUARE;
+    if (strncmp(voice_id, "NSE", 3) == 0) return NOISE;
+    if (strncmp(voice_id, "NOISE", 5) == 0) return NOISE;
     return SINE;  // Default
 }
 
@@ -253,6 +258,10 @@ void process_audio() {
                             case SQUARE:
                                 // apply volume correction to match perceived loudness of sine wave
                                 sample += (channel->voices[v].phase[c] < 0.5f ? -0.4f : 0.4f); 
+                                break;
+                            case TRI:
+                                // apply volume correction to match perceived loudness of sine wave
+                                sample += channel->voices[v].phase[c] < 0.5f ? 4.0f * channel->voices[v].phase[c] - 1.0f : 3.0f - 4.0f * channel->voices[v].phase[c];
                                 break;
                             case SAW:
                                 // apply volume correction to match perceived loudness of sine wave
