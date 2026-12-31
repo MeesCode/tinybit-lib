@@ -98,20 +98,14 @@ void lua_setup(lua_State* L) {
         lua_pop(L, 1);  /* remove lib */
     }
 
-    // set lua waveforms
-    lua_pushinteger(L, SINE);
-    lua_setglobal(L, "SINE");
-    lua_pushinteger(L, SAW);
-    lua_setglobal(L, "SAW");
-    lua_pushinteger(L, SQUARE);
-    lua_setglobal(L, "SQUARE");
-    lua_pushinteger(L, NOISE);
-    lua_setglobal(L, "NOISE");
-
     lua_pushinteger(L, TB_SCREEN_WIDTH);
     lua_setglobal(L, "TB_SCREEN_WIDTH");
     lua_pushinteger(L, TB_SCREEN_HEIGHT);
     lua_setglobal(L, "TB_SCREEN_HEIGHT");
+    lua_pushinteger(L, TB_SCREEN_WIDTH);
+    lua_setglobal(L, "SCREEN_WIDTH");
+    lua_pushinteger(L, TB_SCREEN_HEIGHT);
+    lua_setglobal(L, "SCREEN_HEIGHT");
 
     lua_pushinteger(L, TB_BUTTON_A);
 	lua_setglobal(L, "A");
