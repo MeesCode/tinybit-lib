@@ -50,17 +50,17 @@ struct TinyBitState {                                     // offset
     int32_t  camera_x;                                    //   4
     int32_t  camera_y;                                    //   8
     int32_t  polygon_point_count;                         //  12
-    struct Point polygon_points[MAX_POLYGON_POINTS];      //  16 (x, y per point)
+    struct Point polygon_points[MAX_POLYGON_POINTS];      //  16
     // text
     int32_t  set_cursor_x;                                // 272
     int32_t  cursor_x;                                    // 276
     int32_t  cursor_y;                                    // 280
     // time (milliseconds from the platform clock)
-    int32_t  frame_time;                                  // 284 (start of this frame, what millis() returns)
-    int32_t  sleep_ms;                                    // 288 (sleep() length, 0 = not sleeping)
-    int32_t  sleep_start_time;                            // 292
+    int32_t  frame_time;                                  // 284
+    int32_t  sleep_ms;                                    // 288
+    int32_t  sleep_ms_start;                            // 292
     // random
-    uint32_t random_state;                                // 296 (xorshift32 state for random(), never 0)
+    uint32_t random_state;                                // 296
     // colors (RGBA4444)
     uint16_t fill_color;                                  // 300
     uint16_t stroke_color;                                // 302
@@ -68,9 +68,10 @@ struct TinyBitState {                                     // offset
     // input, one byte per TinyBitButton (1 = pressed)
     uint8_t  button_input[8];                             // 306
     uint8_t  prev_button_input[8];                        // 314
-    uint8_t  reserved[2];                                 // 322 (padding)
-};                                                        // 324 bytes
-                                                        // 308 bytes
+    // vibration
+    uint32_t vibration_ms;                                // 322
+    uint32_t vibration_ms_start;                        // 330
+}; 
 
 // Memory sizes
 #define TB_MEM_SPRITESHEET_SIZE     (TB_SCREEN_WIDTH * TB_SCREEN_HEIGHT * 2) // 32Kb
@@ -116,6 +117,7 @@ bool tinybit_restart();
 void tinybit_loop();
 void tinybit_stop();
 void tinybit_sleep(int ms);
+void tinybit_vibrate(int ms);
 size_t tinybit_lua_memory_used();
 
 // Callback function setters

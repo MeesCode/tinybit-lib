@@ -160,7 +160,12 @@ void tinybit_stop() {
 
 void tinybit_sleep(int ms) {
     tinybit_memory->state.sleep_ms = ms;
-    tinybit_memory->state.sleep_start_time = get_ticks_ms_func();
+    tinybit_memory->state.sleep_ms_start = get_ticks_ms_func();
+}
+
+void tinybit_vibrate(int ms) {
+    tinybit_memory->state.vibration_ms = ms;
+    tinybit_memory->state.vibration_ms_start = get_ticks_ms_func();
 }
 
 // Current Lua heap usage in bytes; capacity is TB_MEM_LUA_STATE_SIZE.
@@ -192,7 +197,7 @@ void tinybit_loop() {
 
     // LOGIC
     struct TinyBitState *state = &tinybit_memory->state;
-    if(state->sleep_ms == 0 || get_ticks_ms_func() - state->sleep_start_time >= state->sleep_ms) {
+    if(state->sleep_ms == 0 || get_ticks_ms_func() - state->sleep_ms_start >= state->sleep_ms) {
         state->sleep_ms = 0;
         lua_pushcfunction(L, err_msgh);
         int msgh_idx = lua_gettop(L);

@@ -51,6 +51,7 @@ static int lua_hsb(lua_State* L);
 static int lua_torgb(lua_State* L);
 static int lua_tohsb(lua_State* L);
 static int lua_sleep(lua_State* L);
+static int lua_vibrate(lua_State* L);
 
 // Named palette exposed to Lua as all-caps globals (RED, DARK_BLUE, ...).
 // Values are plain 8-bit RGB; they are packed like rgb() at registration.
@@ -206,6 +207,8 @@ void lua_setup(lua_State* L) {
     lua_setglobal(L, "tohsb");
     lua_pushcfunction(L, lua_sleep);
     lua_setglobal(L, "sleep");
+    lua_pushcfunction(L, lua_vibrate);
+    lua_setglobal(L, "vibrate");
 }
 
 // Lua function to log messages to the console
@@ -792,5 +795,16 @@ static int lua_sfx_active(lua_State* L) {
 static int lua_sleep(lua_State* L) {
     int ms = luaL_checkinteger(L, 1);
     tinybit_sleep(ms);
+    return 0;
+}
+
+static int lua_vibrate(lua_State* L) {
+    int ms = 0;
+
+    if(lua_gettop(L) == 1) {
+        ms = luaL_checkinteger(L, 1);
+    }
+
+    tinybit_vibrate(ms);
     return 0;
 }
