@@ -58,7 +58,7 @@ struct TinyBitState {                                     // offset
     // time (milliseconds from the platform clock)
     int32_t  frame_time;                                  // 284
     int32_t  sleep_ms;                                    // 288
-    int32_t  sleep_ms_start;                            // 292
+    int32_t  sleep_ms_start;                              // 292
     // random
     uint32_t random_state;                                // 296
     // colors (RGBA4444)
@@ -68,10 +68,10 @@ struct TinyBitState {                                     // offset
     // input, one byte per TinyBitButton (1 = pressed)
     uint8_t  button_input[8];                             // 306
     uint8_t  prev_button_input[8];                        // 314
-    // vibration
-    uint32_t vibration_ms;                                // 322
-    uint32_t vibration_ms_start;                        // 330
-}; 
+    // vibration (milliseconds, 0 = off)
+    int32_t  vibration_ms;                                // 324
+    int32_t  vibration_ms_start;                          // 328
+};                                                        // 332 bytes
 
 // Memory sizes
 #define TB_MEM_SPRITESHEET_SIZE     (TB_SCREEN_WIDTH * TB_SCREEN_HEIGHT * 2) // 32Kb
@@ -118,6 +118,7 @@ void tinybit_loop();
 void tinybit_stop();
 void tinybit_sleep(int ms);
 void tinybit_vibrate(int ms);
+bool tinybit_vibrating();
 size_t tinybit_lua_memory_used();
 
 // Callback function setters

@@ -151,6 +151,7 @@ bool tinybit_restart(){
 // Signal the emulation loop to quit
 void tinybit_stop() {
     running = false;
+    tinybit_memory->state.vibration_ms = 0;
 
     lua_close(L);
     L = NULL;
@@ -166,6 +167,12 @@ void tinybit_sleep(int ms) {
 void tinybit_vibrate(int ms) {
     tinybit_memory->state.vibration_ms = ms;
     tinybit_memory->state.vibration_ms_start = get_ticks_ms_func();
+}
+
+// True while a vibrate() is running; platforms with a motor poll this each frame.
+bool tinybit_vibrating() {
+    return tinybit_memory->state.vibration_ms > 0 && 
+        get_ticks_ms_func() - tinybit_memory->state.vibration_ms_start < tinybit_memory->state.vibration_ms;
 }
 
 // Current Lua heap usage in bytes; capacity is TB_MEM_LUA_STATE_SIZE.

@@ -216,6 +216,7 @@ Waveform constants: `SINE`, `SAW`, `SQUARE`, `NOISE`
 - `random(min, max)` - Generate random integer in range
 - `log(message)` - Print debug message to console
 - `sleep(ms)` - Delay execution
+- `vibrate(ms)` - Vibrate for ms milliseconds on devices with a motor; `vibrate()` stops
 
 ### Game Management (Selector Only)
 - `gamecount()` - Get number of available games
