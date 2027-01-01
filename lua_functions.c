@@ -110,6 +110,10 @@ void lua_setup(lua_State* L) {
     lua_setglobal(L, "SCREEN_WIDTH");
     lua_pushinteger(L, TB_SCREEN_HEIGHT);
     lua_setglobal(L, "SCREEN_HEIGHT");
+    lua_pushinteger(L, CYCLE_BUDGET);
+    lua_setglobal(L, "CPU_BUDGET");
+    lua_pushinteger(L, TB_MEM_LUA_STATE_SIZE);
+    lua_setglobal(L, "MEM_BUDGET");
 
     lua_pushinteger(L, TB_BUTTON_A);
 	lua_setglobal(L, "A");
@@ -435,6 +439,7 @@ static int lua_torgb(lua_State* L) {
 
 // Lua function: rgb(r, g, b, [a]) or rgb(0xRRGGBBAA) - pack into RGBA4444
 static int lua_rgb(lua_State* L) {
+    register_cycles(150, STAT_GRAPHICS);   // unpack and pack the channels
     int c[4];
     int nargs = lua_gettop(L);
 
@@ -512,6 +517,7 @@ static void rgb_to_hsb(int r, int g, int bl, int* h, int* s, int* b) {
 
 // Lua function: hsb(h, s, b, [a]) or hsb(0xHHSSBBAA) - convert HSB + optional alpha to RGBA4444
 static int lua_hsb(lua_State* L) {
+    register_cycles(700, STAT_GRAPHICS);   // float conversion, with divisions
     float h, s, b;
     int a;
     int nargs = lua_gettop(L);
@@ -542,6 +548,7 @@ static int lua_hsb(lua_State* L) {
 
 // Lua function: tohsb(c) - unpack an RGBA4444 color into h, s, b, a (all 0-255)
 static int lua_tohsb(lua_State* L) {
+    register_cycles(700, STAT_GRAPHICS);   // float conversion, with divisions
     uint16_t color = (uint16_t)luaL_checkinteger(L, 1);
     int h, s, b;
     rgb_to_hsb(((color >> 4) & 0x0F) * 17, (color & 0x0F) * 17, ((color >> 12) & 0x0F) * 17, &h, &s, &b);
@@ -813,18 +820,16 @@ static int lua_vibrate(lua_State* L) {
 
 static int lua_stat_mem(lua_State* L) {
     lua_pushinteger(L, lua_pool_get_used());
-    lua_pushinteger(L, TB_MEM_LUA_STATE_SIZE);
-    return 2;
+    return 1;
 }
 
 static int lua_stat_cpu(lua_State* L) {
-    struct TinyBitCycles s = get_frame_cycles();
+    struct TinyBitCycles s = get_current_frame_cycles();
+    lua_pushinteger(L, s.total);
     lua_pushinteger(L, s.graphics);
     lua_pushinteger(L, s.lua_vm);
     lua_pushinteger(L, s.lua_pool);
     lua_pushinteger(L, s.audio);
     lua_pushinteger(L, s.other);
-    lua_pushinteger(L, s.total);
-    lua_pushinteger(L, s.budget);
-    return 7;
+    return 6;
 }

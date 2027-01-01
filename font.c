@@ -68,7 +68,7 @@ void font_print(const char* str) {
 			}
 		}
 
-		register_cycles(30 + (location + 1) * 4 + font_width * font_height * 30, STAT_GRAPHICS);
+		register_cycles(60 + (location + 1) * 8 + font_width * font_height * 55, STAT_GRAPHICS);
 
 		// draw the character using direct pixel blending
 		int char_row = location / 16;

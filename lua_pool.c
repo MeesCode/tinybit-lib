@@ -173,12 +173,12 @@ static void pool_free(void *ptr) {
     }
 }
 
-#define GC_CYCLES_PER_BYTE 7
+#define GC_CYCLES_PER_BYTE 15
 
 static void *l_alloc_pool(void *ud, void *ptr, size_t osize, size_t nsize) {
     (void)ud;
 
-    register_cycles(10, STAT_LUA_POOL);    // the call from L, STAT_LUA_POOLua
+    register_cycles(10, STAT_LUA_POOL);    // the call from Lua
     if (nsize > (ptr ? osize : 0)) {
         register_cycles((nsize - (ptr ? osize : 0)) * GC_CYCLES_PER_BYTE, STAT_LUA_POOL);
     }
@@ -199,7 +199,7 @@ static void *l_alloc_pool(void *ud, void *ptr, size_t osize, size_t nsize) {
     // realloc: allocate new block, copy, free old
     void *new_ptr = pool_alloc(nsize);
     if (new_ptr) {
-        register_cycles(20 + (osize < nsize ? osize : nsize) / 2, STAT_LUA_POOL);   // memcpy, word-siz, STAT_LUA_POOLed
+        register_cycles(20 + (osize < nsize ? osize : nsize) / 2, STAT_LUA_POOL);   // memcpy, word-sized
         memcpy(new_ptr, ptr, osize < nsize ? osize : nsize);
         pool_free(ptr);
     }

@@ -16,6 +16,8 @@
 #include "luaconf.h"
 
 extern uint32_t lua_icount;
+extern uint32_t lua_ccount;   /* TinyBit: C function calls, for the cycle estimate */
+extern uint32_t lua_cargs;    /* TinyBit: their arguments */
 
 
 #define LUA_VERSION_MAJOR	"5"

@@ -53,7 +53,7 @@ static int fast_cos(int angle) {
 // Alpha blend foreground pixel onto destination pixel
 // Pixel format: uint16_t where low byte = RRRRGGGG, high byte = BBBBAAAA
 void blend(uint16_t* dst, uint16_t fg) {
-    register_cycles(15, STAT_GRAPHICS);    // call, alpha check and the opaque/transparent write
+    register_cycles(30, STAT_GRAPHICS);    // call, alpha check and the opaque/transparent write
 
     uint8_t fg_r = fg & 0xF0;
     uint8_t fg_g = (fg & 0x0F) << 4;
@@ -68,7 +68,7 @@ void blend(uint16_t* dst, uint16_t fg) {
         return;
     }
 
-    register_cycles(35, STAT_GRAPHICS);    // read, mix and pack a semi-transparent pixel
+    register_cycles(50, STAT_GRAPHICS);    // read, mix and pack a semi-transparent pixel
 
     uint16_t bg = *dst;
     uint8_t bg_r = bg & 0xF0;
@@ -88,7 +88,7 @@ void blend(uint16_t* dst, uint16_t fg) {
 
 // Generate random integer within specified range
 int random_range(int min, int max) {
-    register_cycles(40, STAT_GRAPHICS);    // xorshift plus two divisions
+    register_cycles(120, STAT_GRAPHICS);    // xorshift plus two divisions
 
     if(min > max){
         int temp = min;
@@ -121,7 +121,7 @@ void draw_sprite(int source_x, int source_y, int source_w, int source_h, int tar
     int scale_y_fixed_point = (source_h << 16) / target_h;
 
     // setup with two divisions, then per row and per pixel (scaling, bounds check, read)
-    register_cycles(60 + (clip_end_y - clip_start_y) * (30 + (clip_end_x - clip_start_x) * 14), STAT_GRAPHICS);
+    register_cycles(200 + (clip_end_y - clip_start_y) * (70 + (clip_end_x - clip_start_x) * 24), STAT_GRAPHICS);
 
     // When copying display -> display the source and target can overlap. Like
     // memmove, walk the target backwards along an axis where it lies after the
@@ -187,7 +187,7 @@ void draw_sprite_rotated(int source_x, int source_y, int source_w, int source_h,
 
     if (clip_start_x >= clip_end_x || clip_start_y >= clip_end_y) return;
 
-    register_cycles(120 + (clip_end_y - clip_start_y) * (10 + (clip_end_x - clip_start_x) * 30), STAT_GRAPHICS);
+    register_cycles(240 + (clip_end_y - clip_start_y) * (20 + (clip_end_x - clip_start_x) * 34), STAT_GRAPHICS);
 
     int scale_x_fixed_point = (source_w << 16) / target_w;
     int scale_y_fixed_point = (source_h << 16) / target_h;
@@ -251,7 +251,7 @@ void draw_rect(int x, int y, int w, int h) {
         int iy1 = y + h - sw < y1 ? y + h - sw : y1;
         if (ix0 < ix1 && iy0 < iy1) drawn -= (ix1 - ix0) * (iy1 - iy0);
     }
-    register_cycles(40 + (y1 - y0) * 12 + drawn * 10, STAT_GRAPHICS);
+    register_cycles(200 + (y1 - y0) * 55 + drawn * 20, STAT_GRAPHICS);
 
     // stroke/fill is decided by position within the unclipped rect, so the
     // border stays on the real edges and is simply cut off at the screen edge
@@ -298,7 +298,7 @@ void draw_oval(int x, int y, int w, int h) {
         int vw = (x + w > TB_SCREEN_WIDTH ? TB_SCREEN_WIDTH : x + w) - (x < 0 ? 0 : x);
         int vh = (y + h > TB_SCREEN_HEIGHT ? TB_SCREEN_HEIGHT : y + h) - (y < 0 ? 0 : y);
         int visible = vw > 0 && vh > 0 ? vw * vh : 0;
-        register_cycles(50 + h * 10 + w * h * 6 + visible * 14, STAT_GRAPHICS);
+        register_cycles(100 + h * 20 + w * h * 12 + visible * 28, STAT_GRAPHICS);
     }
 
     uint16_t* display = tinybit_memory->display;
@@ -369,7 +369,7 @@ void set_camera(int x, int y) {
 
 // Set a pixel at specified coordinates to a specific color
 void pset(int x, int y, uint16_t color) {
-    register_cycles(12, STAT_GRAPHICS);
+    register_cycles(100, STAT_GRAPHICS);
     x -= tinybit_memory->state.camera_x;
     y -= tinybit_memory->state.camera_y;
     if (x < 0 || x >= TB_SCREEN_WIDTH || y < 0 || y >= TB_SCREEN_HEIGHT) {
@@ -381,7 +381,7 @@ void pset(int x, int y, uint16_t color) {
 
 // Get the color of a pixel at specified coordinates
 uint16_t pget(int x, int y) {
-    register_cycles(12, STAT_GRAPHICS);
+    register_cycles(100, STAT_GRAPHICS);
     x -= tinybit_memory->state.camera_x;
     y -= tinybit_memory->state.camera_y;
     if (x < 0 || x >= TB_SCREEN_WIDTH || y < 0 || y >= TB_SCREEN_HEIGHT) {
@@ -393,7 +393,7 @@ uint16_t pget(int x, int y) {
 
 // Set a spritesheet pixel at specified coordinates to a specific color
 void sset(int x, int y, uint16_t color) {
-    register_cycles(12, STAT_GRAPHICS);
+    register_cycles(100, STAT_GRAPHICS);
     if (x < 0 || x >= TB_SCREEN_WIDTH || y < 0 || y >= TB_SCREEN_HEIGHT) {
         return;
     }
@@ -403,7 +403,7 @@ void sset(int x, int y, uint16_t color) {
 
 // Get the color of a pixel at specified coordinates from the spritesheet
 uint16_t sget(int x, int y) {
-    register_cycles(12, STAT_GRAPHICS);
+    register_cycles(100, STAT_GRAPHICS);
     if (x < 0 || x >= TB_SCREEN_WIDTH || y < 0 || y >= TB_SCREEN_HEIGHT) {
         return 0;
     }
@@ -429,7 +429,7 @@ void draw_line(int x1, int y1, int x2, int y2) {
     int err = dx - dy;
 
     int side = tinybit_memory->state.stroke_width == 1 ? 1 : (tinybit_memory->state.stroke_width >> 1) * 2 + 1;
-    register_cycles(30 + ((dx > dy ? dx : dy) + 1) * (14 + side * side * 10), STAT_GRAPHICS);
+    register_cycles(75 + ((dx > dy ? dx : dy) + 1) * (35 + side * side * 25), STAT_GRAPHICS);
 
     int x = x1;
     int y = y1;
@@ -470,11 +470,11 @@ void draw_line(int x1, int y1, int x2, int y2) {
 void draw_cls(uint16_t color) {
     uint16_t* display = tinybit_memory->display;
     if (color == 0) {
-        register_cycles(16500, STAT_GRAPHICS);
+        register_cycles(19500, STAT_GRAPHICS);
         memset(display, 0, sizeof(tinybit_memory->display));
         return;
     }
-    register_cycles(33000, STAT_GRAPHICS);         // compiled to one 32-bit store per two pixels
+    register_cycles(41000, STAT_GRAPHICS);         // compiled to one 32-bit store per two pixels
     // memset only repeats a single byte, so fill whole 16-bit pixels
     for (int i = 0; i < TB_SCREEN_WIDTH * TB_SCREEN_HEIGHT; i++) {
         display[i] = color;
@@ -514,7 +514,7 @@ void draw_polygon() {
         if (py > max_y) max_y = py;
     }
 
-    register_cycles(30 + tinybit_memory->state.polygon_point_count * 8, STAT_GRAPHICS);
+    register_cycles(60 + tinybit_memory->state.polygon_point_count * 16, STAT_GRAPHICS);
 
     if (min_y >= TB_SCREEN_HEIGHT || max_y < 0) return;
 
@@ -528,7 +528,7 @@ void draw_polygon() {
         int intersections[MAX_POLYGON_POINTS];
         int intersection_count = 0;
 
-        register_cycles(20 + tinybit_memory->state.polygon_point_count * 25, STAT_GRAPHICS);
+        register_cycles(40 + tinybit_memory->state.polygon_point_count * 50, STAT_GRAPHICS);
 
         for (int i = 0; i < tinybit_memory->state.polygon_point_count; i++) {
             int j = (i + 1) % tinybit_memory->state.polygon_point_count;
@@ -561,7 +561,7 @@ void draw_polygon() {
                 x1 = x1 < 0 ? 0 : x1;
                 x2 = x2 >= TB_SCREEN_WIDTH ? TB_SCREEN_WIDTH - 1 : x2;
 
-                register_cycles(15 + (x2 >= x1 ? (x2 - x1 + 1) * 6 : 0), STAT_GRAPHICS);
+                register_cycles(30 + (x2 >= x1 ? (x2 - x1 + 1) * 12 : 0), STAT_GRAPHICS);
 
                 for (int x = x1; x <= x2; x++) {
                     blend(&display[y * TB_SCREEN_WIDTH + x], tinybit_memory->state.fill_color);

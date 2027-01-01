@@ -31,6 +31,8 @@
 #include "lvm.h"
 
 uint32_t lua_icount = 0;
+uint32_t lua_ccount = 0;
+uint32_t lua_cargs = 0;
 
 const char lua_ident[] =
   "$LuaVersion: " LUA_COPYRIGHT " $"

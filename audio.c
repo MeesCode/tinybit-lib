@@ -72,7 +72,7 @@ static struct ChannelState *channels;
 // Map voice ID to waveform
 // Per-sample cost of each waveform for one chord note (index: enum Waveform)
 static const uint8_t waveform_cycles[] = {
-    [SINE] = 12, [SAW] = 4, [SQUARE] = 4, [NOISE] = 35, [TRI] = 6, [REST] = 0,
+    [SINE] = 29, [SAW] = 10, [SQUARE] = 10, [NOISE] = 84, [TRI] = 14, [REST] = 0,
 };
 
 static enum Waveform voice_id_to_waveform(const char *voice_id) {
@@ -113,7 +113,7 @@ static uint32_t duration_ticks_to_samples(uint16_t ticks, uint16_t bpm) {
 static float bandpass_filter(struct BandpassState *state, float freq) {
     // Filter coefficient only depends on the frequency: recompute it when the note changes
     if (freq != state->freq) {
-        register_cycles(150, STAT_AUDIO);
+        register_cycles(360, STAT_AUDIO);
         state->freq = freq;
         state->f = 2.0f * sinf((float)M_PI * freq / TB_AUDIO_SAMPLE_RATE);
     }
@@ -191,7 +191,7 @@ static void advance_to_next_note(struct ChannelState *ch, int voice_idx) {
         next = pool_first_note(pool);
     } 
 
-    register_cycles(60, STAT_AUDIO);
+    register_cycles(140, STAT_AUDIO);
 
     if (next) {
         ch->voices[voice_idx].current_note = next;
@@ -241,8 +241,8 @@ void process_audio() {
 
                 // per sample: note checks, gain (a division), output mix; per chord
                 // note: frequency (two float divisions), phase, then the waveform
-                cycles += is_rest_note(note) ? 25
-                        : 35 + note->chord_size * (45 + waveform_cycles[channel->voices[v].waveform]);
+                cycles += is_rest_note(note) ? 60
+                        : 85 + note->chord_size * (105 + waveform_cycles[channel->voices[v].waveform]);
 
                 // Calculate envelope gain
                 int gain = GAIN / (channel->sheet.voice_count > 0 ? channel->sheet.voice_count : 1);

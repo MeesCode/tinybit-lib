@@ -257,8 +257,7 @@ void tinybit_loop() {
     start_time += display_time;
 
     register_cycles(1200, STAT_OTHER);
-    register_cycles(lua_icount * 40, STAT_LUA_VM); // lua opcodes: ~40 cycles on average
-    lua_icount = 0;
+    register_lua_cycles();
     end_frame_cycles();
 }
 

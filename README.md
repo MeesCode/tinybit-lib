@@ -252,6 +252,8 @@ c2 z2 c2 z2 | c2 z2 cc z2 |
 - `log(message)` - Print debug message to console
 - `sleep(ms)` - Delay execution
 - `vibrate(ms)` - Vibrate for ms milliseconds on devices with a motor; `vibrate()` stops
+- `stat_mem()` - Bytes of the Lua heap in use, including garbage not collected yet; the heap's size is `MEM_BUDGET`
+- `stat_cpu()` - Returns `total, graphics, lua, gc, audio, other`: the estimated RP2350 cycles used so far in the current frame, in total and per subsystem. The audio of a frame is mixed after `_draw`, so it isn't included yet. Compare with `CPU_BUDGET`
 
 ### Game Management (Selector Only)
 - `gamecount()` - Get number of available games
@@ -261,6 +263,8 @@ c2 z2 c2 z2 | c2 z2 cc z2 |
 ### Global Constants
 - `SCREEN_WIDTH` (128) - Screen width in pixels
 - `SCREEN_HEIGHT` (128) - Screen height in pixels
+- `CPU_BUDGET` (2,500,000) - Estimated cycles that fit in a frame at 60 fps on the RP2350, with some margin; see `stat_cpu()`
+- `MEM_BUDGET` (262,144) - Size of the Lua heap in bytes; see `stat_mem()`
 
 The older `TB_SCREEN_WIDTH` and `TB_SCREEN_HEIGHT` still work but are being
 phased out; use the names without `TB_` in new games.

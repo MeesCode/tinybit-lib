@@ -7,6 +7,11 @@
 #include "tinybit.h"
 #include "memory.h"
 
+// stat.c reads Lua's counters; this test runs no Lua
+uint32_t lua_icount = 0;
+uint32_t lua_ccount = 0;
+uint32_t lua_cargs = 0;
+
 static struct TinyBitMemory memory;
 struct TinyBitMemory *tinybit_memory = &memory;
 

@@ -521,6 +521,8 @@ l_sinline int precallC (lua_State *L, StkId func, int nresults,
   L->ci = ci = prepCallInfo(L, func, nresults, CIST_C,
                                L->top.p + LUA_MINSTACK);
   lua_assert(ci->top.p <= L->stack_last.p);
+  lua_ccount++;  /* TinyBit: count C calls and their arguments for the cycle estimate */
+  lua_cargs += cast_int(L->top.p - func) - 1;
   if (l_unlikely(L->hookmask & LUA_MASKCALL)) {
     int narg = cast_int(L->top.p - func) - 1;
     luaD_hook(L, LUA_HOOKCALL, -1, 1, narg);
