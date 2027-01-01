@@ -7,6 +7,6 @@
 
 extern void (*log_func)(const char*);
 
-void lua_setup();
+void lua_setup(lua_State* L);
 
 #endif

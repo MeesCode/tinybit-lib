@@ -11,7 +11,9 @@
 #include "font.h"
 #include "input.h"
 #include "audio.h"
+#include "lua_pool.h"
 #include "tinybit.h"
+#include "stat.h"
 
 static char log_buffer[256];
 void (*log_func)(const char*);
@@ -52,6 +54,8 @@ static int lua_torgb(lua_State* L);
 static int lua_tohsb(lua_State* L);
 static int lua_sleep(lua_State* L);
 static int lua_vibrate(lua_State* L);
+static int lua_stat_mem(lua_State* L);
+static int lua_stat_cpu(lua_State* L);
 
 // Named palette exposed to Lua as all-caps globals (RED, DARK_BLUE, ...).
 // Values are plain 8-bit RGB; they are packed like rgb() at registration.
@@ -203,6 +207,10 @@ void lua_setup(lua_State* L) {
     lua_setglobal(L, "sleep");
     lua_pushcfunction(L, lua_vibrate);
     lua_setglobal(L, "vibrate");
+    lua_pushcfunction(L, lua_stat_mem);
+    lua_setglobal(L, "stat_mem");
+    lua_pushcfunction(L, lua_stat_cpu);
+    lua_setglobal(L, "stat_cpu");
 }
 
 // Lua function to log messages to the console
@@ -801,4 +809,22 @@ static int lua_vibrate(lua_State* L) {
 
     tinybit_vibrate(ms);
     return 0;
+}
+
+static int lua_stat_mem(lua_State* L) {
+    lua_pushinteger(L, lua_pool_get_used());
+    lua_pushinteger(L, TB_MEM_LUA_STATE_SIZE);
+    return 2;
+}
+
+static int lua_stat_cpu(lua_State* L) {
+    struct TinyBitCycles s = get_frame_cycles();
+    lua_pushinteger(L, s.graphics);
+    lua_pushinteger(L, s.lua_vm);
+    lua_pushinteger(L, s.lua_pool);
+    lua_pushinteger(L, s.audio);
+    lua_pushinteger(L, s.other);
+    lua_pushinteger(L, s.total);
+    lua_pushinteger(L, s.budget);
+    return 7;
 }
