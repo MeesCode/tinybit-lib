@@ -5,6 +5,7 @@
 #include "font.h"
 #include "assets/basic_font.h"
 #include "tinybit.h"
+#include "stat.h"
 
 static const int font_width = 4;
 static const int font_height = 6;
@@ -30,11 +31,13 @@ void font_init() {
 
 // Set the text color for font rendering
 void font_text_color(uint16_t color) {
+	register_cycles(6, STAT_GRAPHICS);
 	tinybit_memory->state.text_color = color;
 }
 
 // Set the cursor position for text rendering
 void font_cursor(int x, int y) {
+	register_cycles(8, STAT_GRAPHICS);
 	tinybit_memory->state.set_cursor_x = x;
 	tinybit_memory->state.cursor_x = x;
 	tinybit_memory->state.cursor_y = y;
@@ -49,6 +52,7 @@ void font_print(const char* str) {
 
 		// process newline character
 		if (*ptr == '\n') {
+			register_cycles(10, STAT_GRAPHICS);
 			tinybit_memory->state.cursor_y += font_height;
 			tinybit_memory->state.cursor_x = tinybit_memory->state.set_cursor_x;
 			ptr++;
@@ -63,6 +67,8 @@ void font_print(const char* str) {
 				break; // Stop at the first match
 			}
 		}
+
+		register_cycles(30 + (location + 1) * 4 + font_width * font_height * 30, STAT_GRAPHICS);
 
 		// draw the character using direct pixel blending
 		int char_row = location / 16;

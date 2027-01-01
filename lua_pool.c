@@ -9,6 +9,7 @@
 
 #include "lua_functions.h"
 #include "memory.h"
+#include "stat.h"
 
 // First-fit allocator for the Lua heap (tinybit_memory->lua_state).
 //
@@ -83,10 +84,13 @@ static void list_replace(struct BlockHeader *old, struct BlockHeader *h) {
 
 static void list_insert_sorted(struct BlockHeader *h) {
     struct BlockHeader *prev = NULL, *cur = free_head;
+    uint32_t visited = 0;
     while (cur && cur < h) {
         prev = cur;
         cur = links(cur)->next;
+        visited++;
     }
+    register_cycles(20 + visited * 6, STAT_LUA_POOL);
     links(h)->prev = prev;
     links(h)->next = cur;
     if (prev) links(prev)->next = h; else free_head = h;
@@ -109,9 +113,14 @@ static void *pool_alloc(size_t size) {
     size = (size + sizeof(void*) - 1) & ~(sizeof(void*) - 1);
     if (size < MIN_BLOCK_SIZE) size = MIN_BLOCK_SIZE;
 
+    uint32_t visited = 0;
     for (struct BlockHeader *h = free_head; h; h = links(h)->next) {
         size_t avail = block_size(h);
+        visited++;
         if (avail < size) continue;
+
+        // first-fit walk (~6 per free block looked at), then split or unlink
+        register_cycles(40 + visited * 6, STAT_LUA_POOL);
 
         if (avail >= size + BLOCK_HDR_SIZE + MIN_BLOCK_SIZE) {
             // split: the remainder stays free and takes h's place in the list
@@ -128,6 +137,7 @@ static void *pool_alloc(size_t size) {
         lua_heap_used += block_size(h);
         return (uint8_t *)h + BLOCK_HDR_SIZE;
     }
+    register_cycles(20 + visited * 6, STAT_LUA_POOL);
     return NULL; // out of memory
 }
 
@@ -136,6 +146,10 @@ static void pool_free(void *ptr) {
 
     struct BlockHeader *h = (struct BlockHeader *)((uint8_t *)ptr - BLOCK_HDR_SIZE);
     lua_heap_used -= block_size(h);
+
+    // neighbour lookup and merging; a free without a free neighbour also walks
+    // the free list (list_insert_sorted counts that)
+    register_cycles(40, STAT_LUA_POOL);
 
     struct BlockHeader *prev = prev_block(h);
     struct BlockHeader *next = next_block(h);
@@ -159,8 +173,15 @@ static void pool_free(void *ptr) {
     }
 }
 
+#define GC_CYCLES_PER_BYTE 7
+
 static void *l_alloc_pool(void *ud, void *ptr, size_t osize, size_t nsize) {
     (void)ud;
+
+    register_cycles(10, STAT_LUA_POOL);    // the call from L, STAT_LUA_POOLua
+    if (nsize > (ptr ? osize : 0)) {
+        register_cycles((nsize - (ptr ? osize : 0)) * GC_CYCLES_PER_BYTE, STAT_LUA_POOL);
+    }
 
     if (!lua_heap_initialized) {
         lua_heap_init();
@@ -178,6 +199,7 @@ static void *l_alloc_pool(void *ud, void *ptr, size_t osize, size_t nsize) {
     // realloc: allocate new block, copy, free old
     void *new_ptr = pool_alloc(nsize);
     if (new_ptr) {
+        register_cycles(20 + (osize < nsize ? osize : nsize) / 2, STAT_LUA_POOL);   // memcpy, word-siz, STAT_LUA_POOLed
         memcpy(new_ptr, ptr, osize < nsize ? osize : nsize);
         pool_free(ptr);
     }

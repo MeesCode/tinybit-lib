@@ -11,6 +11,7 @@ target_sources(tinybit_lib INTERFACE
     ${CMAKE_CURRENT_LIST_DIR}/input.c
     ${CMAKE_CURRENT_LIST_DIR}/audio.c
     ${CMAKE_CURRENT_LIST_DIR}/memory.c
+    ${CMAKE_CURRENT_LIST_DIR}/stat.c
     ${CMAKE_CURRENT_LIST_DIR}/lua_functions.c
     ${CMAKE_CURRENT_LIST_DIR}/pngle/pngle.c
     ${CMAKE_CURRENT_LIST_DIR}/pngle/miniz.c

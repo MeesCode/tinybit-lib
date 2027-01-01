@@ -15,6 +15,8 @@
 
 #include "luaconf.h"
 
+extern uint32_t lua_icount;
+
 
 #define LUA_VERSION_MAJOR	"5"
 #define LUA_VERSION_MINOR	"4"

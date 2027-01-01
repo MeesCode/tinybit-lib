@@ -16,13 +16,13 @@
 #include "font.h"
 #include "lua_scripts.h"
 #include "random.h"
+#include "stat.h"
 
 #include "lua/lua.h"
 #include "lua/lualib.h"
 #include "lua/lauxlib.h"
 
 static bool running = true;
-long max_memory_usage = 0;
 
 static lua_State* L;
 static void (*error_func)(const char* message, const char* traceback) = NULL;
@@ -93,6 +93,7 @@ void tinybit_init(struct TinyBitMemory* memory) {
     cartridge_init();
     graphics_init();
     font_init();
+    cycles_init();
 
     // reset frame loop state so a re-init mid-session starts from a clean slate
     running = true;
@@ -180,6 +181,11 @@ size_t tinybit_lua_memory_used() {
     return lua_pool_get_used();
 }
 
+// Estimated cycles per subsystem for the last finished frame
+struct TinyBitCycles tinybit_frame_cycles() {
+    return get_frame_cycles();
+}
+
 // Feed cartridge PNG data to the TinyBit decoder
 bool tinybit_feed_cartridge(const uint8_t* buffer, size_t size){
     return cartridge_feed(buffer, size);
@@ -250,12 +256,10 @@ void tinybit_loop() {
     display_time = get_ticks_ms_func() - start_time;
     start_time += display_time;
 
-    // size_t used_memory = lua_pool_get_used();
-    // if (used_memory > max_memory_usage) {
-    //     max_memory_usage = used_memory;
-    //     printf("[TinyBit] New max memory usage: %zu bytes\n", max_memory_usage);
-    // }
-    // printf("[TinyBit] Frame time: %d ms (render: %d ms, display: %d ms, audio: %d ms)\n", get_ticks_ms_func() - frame_time, render_time, display_time, audio_time);
+    register_cycles(1200, STAT_OTHER);
+    register_cycles(lua_icount * 40, STAT_LUA_VM); // lua opcodes: ~40 cycles on average
+    lua_icount = 0;
+    end_frame_cycles();
 }
 
 // Set callback function that gets called when a new frame should be drawn

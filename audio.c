@@ -16,6 +16,7 @@
 #include "memory.h"
 #include "sine_table.h"
 #include "random.h"
+#include "stat.h"
 
 #define M_PI 3.14159265358979323846
 #define GAIN 4000
@@ -69,6 +70,11 @@ struct ChannelState {
 static struct ChannelState *channels;
 
 // Map voice ID to waveform
+// Per-sample cost of each waveform for one chord note (index: enum Waveform)
+static const uint8_t waveform_cycles[] = {
+    [SINE] = 12, [SAW] = 4, [SQUARE] = 4, [NOISE] = 35, [TRI] = 6, [REST] = 0,
+};
+
 static enum Waveform voice_id_to_waveform(const char *voice_id) {
     // use strncmp so that channel names like TRI1, TRI2 can be used
     if (!voice_id || voice_id[0] == '\0') return SINE;
@@ -107,6 +113,7 @@ static uint32_t duration_ticks_to_samples(uint16_t ticks, uint16_t bpm) {
 static float bandpass_filter(struct BandpassState *state, float freq) {
     // Filter coefficient only depends on the frequency: recompute it when the note changes
     if (freq != state->freq) {
+        register_cycles(150, STAT_AUDIO);
         state->freq = freq;
         state->f = 2.0f * sinf((float)M_PI * freq / TB_AUDIO_SAMPLE_RATE);
     }
@@ -184,6 +191,8 @@ static void advance_to_next_note(struct ChannelState *ch, int voice_idx) {
         next = pool_first_note(pool);
     } 
 
+    register_cycles(60, STAT_AUDIO);
+
     if (next) {
         ch->voices[voice_idx].current_note = next;
         ch->voices[voice_idx].total_samples = duration_ticks_to_samples(next->duration, ch->sheet.tempo_bpm);
@@ -204,6 +213,8 @@ static void advance_to_next_note(struct ChannelState *ch, int voice_idx) {
 void process_audio() {
     // printf("channels struct size %d\n", sizeof(channels[CHANNEL_MUSIC]) + sizeof(channels[CHANNEL_SFX]) + sizeof(struct note) * MY_ABC_MAX_VOICES * MUSIC_MAX_NOTES+sizeof(struct note) * MY_ABC_MAX_VOICES * SFX_MAX_NOTES);
 
+    register_cycles(450, STAT_AUDIO);
+
     memset(tinybit_memory->audio_buffer, 0, TB_MEM_AUDIO_BUFFER_SIZE);
 
     for (int ch_idx = 0; ch_idx < NUM_CHANNELS; ch_idx++) {
@@ -215,6 +226,10 @@ void process_audio() {
         for (uint8_t v = 0; v < channel->sheet.voice_count && v < MY_ABC_MAX_VOICES; v++) {
             if (!channel->voices[v].active || !channel->voices[v].current_note) continue;
 
+            // summed locally and registered once per voice: a call per sample
+            // would add to the cost it measures
+            uint32_t cycles = 0;
+
             for (int i = 0; i < TB_AUDIO_FRAME_SAMPLES; i++) {
                 // Check if we need to advance to next note
                 if (channel->voices[v].sample_processed >= channel->voices[v].total_samples) {
@@ -223,6 +238,11 @@ void process_audio() {
                 }
 
                 struct note *note = channel->voices[v].current_note;
+
+                // per sample: note checks, gain (a division), output mix; per chord
+                // note: frequency (two float divisions), phase, then the waveform
+                cycles += is_rest_note(note) ? 25
+                        : 35 + note->chord_size * (45 + waveform_cycles[channel->voices[v].waveform]);
 
                 // Calculate envelope gain
                 int gain = GAIN / (channel->sheet.voice_count > 0 ? channel->sheet.voice_count : 1);
@@ -286,11 +306,14 @@ void process_audio() {
 
                 channel->voices[v].sample_processed++;
             }
+
+            register_cycles(cycles, STAT_AUDIO);
         }
     }
 }
 
 bool is_channel_active(int channel_num) {
+    register_cycles(8, STAT_AUDIO);
     if (channel_num < 0 || channel_num >= NUM_CHANNELS) return false;
     return channels[channel_num].channel_active;
 }
@@ -302,6 +325,9 @@ int audio_load_abc(int channel_num, const char *abc_string, enum Waveform wavefo
     if (!abc_string) return -1;
 
     struct ChannelState *ch = &channels[channel_num];
+
+    // ABC parsing dominates: roughly 100 cycles per character of the score
+    register_cycles(300 + strlen(abc_string) * 100, STAT_AUDIO);
 
     // Reset the sheet (also resets all pools)
     sheet_reset(&ch->sheet);
@@ -361,6 +387,7 @@ int audio_load_abc(int channel_num, const char *abc_string, enum Waveform wavefo
 
 // Stop a channel
 void audio_stop_channel(int channel_num) {
+    register_cycles(20, STAT_AUDIO);
     if (channel_num < 0 || channel_num >= NUM_CHANNELS) return;
     channels[channel_num].channel_active = false;
     for (int v = 0; v < MY_ABC_MAX_VOICES; v++) {

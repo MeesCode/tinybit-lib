@@ -70,8 +70,8 @@ struct TinyBitState {                                     // offset
     uint8_t  prev_button_input[8];                        // 314
     // vibration (milliseconds, 0 = off)
     int32_t  vibration_ms;                                // 324
-    int32_t  vibration_ms_start;                          // 328
-};                                                        // 332 bytes
+    int32_t  vibration_ms_start;                          // 328 
+};
 
 // Memory sizes
 #define TB_MEM_SPRITESHEET_SIZE     (TB_SCREEN_WIDTH * TB_SCREEN_HEIGHT * 2) // 32Kb
@@ -108,6 +108,17 @@ enum TinyBitButton {
     TB_BUTTON_COUNT
 };
 
+// Estimated cycles per subsystem for one frame
+struct TinyBitCycles {
+    uint32_t graphics;
+    uint32_t lua_vm;
+    uint32_t lua_pool;
+    uint32_t audio;
+    uint32_t other;
+    uint32_t total;
+    uint32_t budget;    // cycles available per frame
+};
+
 // Core TinyBit API functions
 void tinybit_init(struct TinyBitMemory* memory);
 bool tinybit_feed_cartridge(const uint8_t* cartridge_buffer, size_t bytes);
@@ -120,6 +131,7 @@ void tinybit_sleep(int ms);
 void tinybit_vibrate(int ms);
 bool tinybit_vibrating();
 size_t tinybit_lua_memory_used();
+struct TinyBitCycles tinybit_frame_cycles();
 
 // Callback function setters
 void tinybit_log_cb(void (*log_func_ptr)(const char*));

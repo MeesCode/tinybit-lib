@@ -30,7 +30,7 @@
 #include "lundump.h"
 #include "lvm.h"
 
-
+uint32_t lua_icount = 0;
 
 const char lua_ident[] =
   "$LuaVersion: " LUA_COPYRIGHT " $"

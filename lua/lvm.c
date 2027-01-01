@@ -1136,6 +1136,7 @@ void luaV_finishOp (lua_State *L) {
     updatebase(ci);  /* correct stack */ \
   } \
   i = *(pc++); \
+  lua_icount++; \
 }
 
 #define vmdispatch(o)	switch(o)
